@@ -1252,6 +1252,21 @@
         color: #b42318;
       }
 
+      .admin-cloud-status {
+        margin-top: 4px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--ink-secondary);
+      }
+
+      .admin-cloud-status.is-connected {
+        color: #166534;
+      }
+
+      .admin-cloud-status.is-error {
+        color: #b42318;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         *,
         *::before,
@@ -1667,6 +1682,7 @@
         <div class="admin-topbar">
           <div>
             <h2 id="admin-modal-title" class="admin-title">Pengaturan Konten Cerita &amp; Hadiah</h2>
+            <div id="admin-firebase-status" class="admin-cloud-status">Menghubungkan database Firebase...</div>
           </div>
           <button id="admin-exit-top-btn" class="btn-secondary" type="button">
             Keluar Mode Admin
@@ -2334,6 +2350,7 @@
           saveAdminBtn: document.getElementById('save-admin-btn'),
           resetDefaultBtn: document.getElementById('reset-default-btn'),
           adminStatusMsg: document.getElementById('admin-status-msg'),
+          adminFirebaseStatus: document.getElementById('admin-firebase-status'),
 
           previewBgImage: document.getElementById('preview-bg-image'),
           adminBgStatus: document.getElementById('admin-bg-status'),
@@ -3532,6 +3549,12 @@
             document.getElementById('edit-gift-2-closing').value.trim() || GIFTS_DATA[2].closingNote;
 
           let configToSave = cloneConfig(adminDraft);
+          const firebasePayload = cloneConfig(adminDraft);
+          if (!firebasePayload.audioDataUrl && firebasePayload.audioInIdb) {
+            firebasePayload.audioDataUrl = await loadAudioFromIdb();
+            firebasePayload.audioInIdb = false;
+          }
+
           let saveRes = saveConfigToStorage(configToSave);
 
           if (!saveRes.ok && configToSave.audioDataUrl) {
@@ -3549,7 +3572,7 @@
 
           if (!saveRes.ok) {
             el.adminStatusMsg.classList.add('is-error');
-            el.adminStatusMsg.textContent = 'Penyimpanan penuh. Kurangi ukuran foto atau ekspor JSON.';
+            el.adminStatusMsg.textContent = 'Penyimpanan lokal penuh. Kurangi ukuran foto atau ekspor JSON.';
             return;
           }
 
@@ -3560,8 +3583,29 @@
             bgmEngine.startWithFadeIn();
           }
 
-          el.adminStatusMsg.classList.remove('is-error');
-          el.adminStatusMsg.textContent = 'Perubahan berhasil disimpan!';
+          const syncBridge = window.FirebaseStorySync;
+          if (syncBridge) {
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Menyimpan dan menyinkronkan ke Firebase...';
+            const fbRes = await syncBridge.saveStory(firebasePayload);
+            if (!fbRes.ok) {
+              el.adminStatusMsg.classList.add('is-error');
+              el.adminStatusMsg.textContent = `Tersimpan di perangkat ini, namun gagal ke Firebase: ${fbRes.error || 'Periksa aturan Firestore'}`;
+              return;
+            }
+            ensureRealtimeSubscription(syncBridge);
+            if (fbRes.oversizedSlots && fbRes.oversizedSlots.length > 0) {
+              el.adminStatusMsg.classList.remove('is-error');
+              el.adminStatusMsg.textContent =
+                'Tersimpan & sinkron ke Firebase (file audio terlalu besar untuk cloud sehingga hanya disimpan di perangkat ini).';
+              return;
+            }
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Perubahan berhasil disimpan & disinkronkan ke Firebase!';
+          } else {
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Perubahan berhasil disimpan di penyimpanan lokal!';
+          }
         });
 
         // Reset to Default
@@ -3580,8 +3624,23 @@
             bgmEngine.startWithFadeIn();
           }
 
-          el.adminStatusMsg.classList.remove('is-error');
-          el.adminStatusMsg.textContent = 'Konten dikembalikan ke pengaturan awal.';
+          const syncBridge = window.FirebaseStorySync;
+          if (syncBridge) {
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Mengembalikan pengaturan awal di Firebase...';
+            const resetRes = await syncBridge.resetStory();
+            if (!resetRes.ok) {
+              el.adminStatusMsg.classList.add('is-error');
+              el.adminStatusMsg.textContent = `Lokal di-reset, gagal reset Firebase: ${resetRes.error || ''}`;
+              return;
+            }
+            ensureRealtimeSubscription(syncBridge);
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Konten dikembalikan ke pengaturan awal & disinkronkan ke Firebase.';
+          } else {
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Konten dikembalikan ke pengaturan awal.';
+          }
         });
 
         // Export JSON
@@ -3638,7 +3697,86 @@
         });
 
         // =========================================================================
-        // 13. INITIAL BOOT
+        // 13. FIREBASE REAL-TIME SYNC INTEGRATION
+        // =========================================================================
+        let firebaseUnsubscribe = null;
+        let firebaseAttached = false;
+
+        function renderFirebaseAdminStatus(status) {
+          if (!el.adminFirebaseStatus || !status) return;
+          el.adminFirebaseStatus.textContent = status.message || '';
+          el.adminFirebaseStatus.classList.toggle('is-connected', Boolean(status.connected && !status.isError));
+          el.adminFirebaseStatus.classList.toggle('is-error', Boolean(status.isError));
+        }
+
+        async function applyRemoteConfig(remoteCfg) {
+          if (!remoteCfg) return;
+          const mergedRemote = mergeConfig(remoteCfg);
+          appConfig = mergedRemote;
+
+          // Update fast local cache cleanly
+          const cacheCopy = cloneConfig(mergedRemote);
+          const cacheRes = saveConfigToStorage(cacheCopy);
+          if (!cacheRes.ok && cacheCopy.audioDataUrl) {
+            try {
+              await saveAudioToIdb(cacheCopy.audioDataUrl);
+              cacheCopy.audioInIdb = true;
+              cacheCopy.audioDataUrl = '';
+              saveConfigToStorage(cacheCopy);
+            } catch {
+              // ignore cache overflow
+            }
+          }
+
+          applyConfigToDom();
+          await bgmEngine.loadAudioSource();
+
+          if (currentScreen === 'story' && !isTypewriterDone && el.storyTypedText.textContent.length === 0) {
+            startTypewriter();
+          }
+
+          if (el.adminModal.classList.contains('is-open')) {
+            // Preserve unsaved admin edits only; refresh connection state silently
+            return;
+          }
+        }
+
+        function ensureRealtimeSubscription(bridge) {
+          if (!bridge || firebaseUnsubscribe) return;
+          firebaseUnsubscribe = bridge.subscribeStory((remoteCfg) => {
+            void applyRemoteConfig(remoteCfg);
+          });
+        }
+
+        async function connectFirebaseSync(bridge) {
+          if (!bridge || firebaseAttached) return;
+          firebaseAttached = true;
+
+          bridge.onStatusChange(renderFirebaseAdminStatus);
+
+          const initial = await bridge.loadStory();
+          if (initial.ok) {
+            if (initial.exists && initial.config) {
+              await applyRemoteConfig(initial.config);
+            }
+            ensureRealtimeSubscription(bridge);
+          }
+        }
+
+        if (window.FirebaseStorySync) {
+          void connectFirebaseSync(window.FirebaseStorySync);
+        } else {
+          window.addEventListener(
+            'firebase-story-ready',
+            (evt) => {
+              void connectFirebaseSync((evt && evt.detail) || window.FirebaseStorySync);
+            },
+            { once: true }
+          );
+        }
+
+        // =========================================================================
+        // 14. INITIAL BOOT
         // =========================================================================
         applyConfigToDom();
         bgmEngine.loadAudioSource();
@@ -3657,5 +3795,6 @@
         }
       })();
     </script>
+    <script type="module" src="/src/firebaseSync.ts"></script>
   </body>
 </html>

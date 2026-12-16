@@ -10,6 +10,10 @@ import {
   tapCurrentGift,
   advanceToNextGift,
   registerSecretTapTimestamps,
+  splitConfigForFirestore,
+  combineFirestoreStory,
+  formatFirebaseSyncError,
+  FIRESTORE_DOC_MAX_BYTES,
 } from './storyLogic';
 
 test('mergeStoryConfig preserves childhood photos, bgImage, and 3 sequential gifts', () => {
@@ -74,7 +78,56 @@ test('registerSecretTapTimestamps opens admin on 5 taps within window', () => {
   assert.equal(fifth.timestamps.length, 0);
 });
 
-test('index.html includes GIFTS_DATA, childhood photos, zero emojis, and GSAP + Lenis CDNs', () => {
+test('splitConfigForFirestore and combineFirestoreStory round-trip custom media safely under 1MB cap', () => {
+  const oversizedAudio = 'data:audio/mp3;base64,' + 'A'.repeat(FIRESTORE_DOC_MAX_BYTES + 100);
+  const customCfg = mergeStoryConfig({
+    welcomeTitle: 'Cerita Firebase Kita',
+    bgImage: 'data:image/jpeg;base64,custombg',
+    photos: {
+      childhoodMe: 'data:image/jpeg;base64,me_child',
+    },
+    gifts: [
+      { title: 'Warm Heating Pad', image: 'data:image/jpeg;base64,gift1img' },
+      { title: 'Gelang Emas' },
+      { title: 'Hampers Sophia', items: ['Boneka', 'Tumbler', 'Dompet'] },
+    ],
+    audioDataUrl: oversizedAudio,
+    audioName: 'lagu-panjang.mp3',
+  });
+
+  const split = splitConfigForFirestore(customCfg, DEFAULT_STORY_CONFIG);
+  assert.equal(split.mainDoc.welcomeTitle, 'Cerita Firebase Kita');
+  assert.equal(split.mediaDocs.bgImage, 'data:image/jpeg;base64,custombg');
+  assert.equal(split.mediaDocs.childhoodMe, 'data:image/jpeg;base64,me_child');
+  assert.equal(split.mediaDocs['gift-0'], 'data:image/jpeg;base64,gift1img');
+  assert.equal(split.mediaDocs.welcome, null);
+  assert.equal(split.mediaDocs.audio, null);
+  assert.deepEqual(split.oversizedSlots, ['audio']);
+
+  const recombined = combineFirestoreStory(split.mainDoc, split.mediaDocs, DEFAULT_STORY_CONFIG);
+  assert.equal(recombined.welcomeTitle, 'Cerita Firebase Kita');
+  assert.equal(recombined.bgImage, 'data:image/jpeg;base64,custombg');
+  assert.equal(recombined.photos.childhoodMe, 'data:image/jpeg;base64,me_child');
+  assert.equal(recombined.photos.welcome, DEFAULT_STORY_CONFIG.photos.welcome);
+  assert.equal(recombined.gifts[0].image, 'data:image/jpeg;base64,gift1img');
+  assert.equal(recombined.gifts[1].title, 'Gelang Emas');
+});
+
+test('formatFirebaseSyncError produces clear Indonesian messages for permission, service-disabled, and offline errors', () => {
+  const disabled = formatFirebaseSyncError(new Error('Permission denied on the service.'));
+  assert.match(disabled, /belum diaktifkan/i);
+  assert.match(disabled, /fandz-63248/);
+
+  const perm = formatFirebaseSyncError({ code: 'permission-denied', message: 'Missing or insufficient permissions.' });
+  assert.match(perm, /permission-denied/);
+  assert.match(perm, /fandz-63248/);
+
+  const offline = formatFirebaseSyncError(new Error('Failed to get document because the client is offline.'));
+  assert.match(offline, /tidak merespons/i);
+  assert.match(offline, /fandz-63248/);
+});
+
+test('index.html includes GIFTS_DATA, childhood photos, firebaseSync module, zero emojis, and GSAP + Lenis CDNs', () => {
   const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
   assert.match(html, /const GIFTS_DATA = \[/);
   assert.match(html, /Heating Pad Portable/);
@@ -83,6 +136,7 @@ test('index.html includes GIFTS_DATA, childhood photos, zero emojis, and GSAP + 
   assert.match(html, /childhood-me-photo/);
   assert.match(html, /childhood-partner-photo/);
   assert.match(html, /input-bg-image/);
+  assert.match(html, /src="\/src\/firebaseSync\.ts"/);
   assert.match(html, /gsap@3\.12\.5\/dist\/gsap\.min\.js/);
   assert.match(html, /lenis@1\.1\.18\/dist\/lenis\.min\.js/);
   const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
