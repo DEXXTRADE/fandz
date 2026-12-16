@@ -16,13 +16,17 @@ import {
   FIRESTORE_DOC_MAX_BYTES,
 } from './storyLogic';
 
-test('mergeStoryConfig preserves childhood photos, bgImage, and 3 sequential gifts', () => {
+test('mergeStoryConfig preserves childhood photos, bgImage, and migrates Box Spesial Sophia to Gift #2 cleanly', () => {
   const merged = mergeStoryConfig({
     bgImage: 'data:image/jpeg;base64,bgtest',
     typeSpeedMs: 5,
     pin: '12',
     photos: { childhoodMe: 'data:image/jpeg;base64,me' },
-    gifts: [{ title: 'Heating Pad Custom' }],
+    gifts: [
+      { title: 'Heating Pad Custom' },
+      { title: 'Hampers Sophia', items: [] },
+      { title: 'Gelang Special', items: ['Boneka Kecil', 'Tumbler', 'Dompet'], closingNote: 'legacy note' },
+    ],
   });
 
   assert.equal(merged.bgImage, 'data:image/jpeg;base64,bgtest');
@@ -32,8 +36,14 @@ test('mergeStoryConfig preserves childhood photos, bgImage, and 3 sequential gif
   assert.equal(merged.photos.childhoodPartner, DEFAULT_STORY_CONFIG.photos.childhoodPartner);
   assert.equal(merged.gifts.length, 3);
   assert.equal(merged.gifts[0].title, 'Heating Pad Custom');
-  assert.equal(merged.gifts[1].title, 'Gelang Spesial');
-  assert.deepEqual(merged.gifts[2].items, ['Boneka Kecil', 'Tumbler', 'Dompet']);
+  assert.equal(merged.gifts[1].title, 'Hampers Sophia');
+  assert.equal(merged.gifts[1].hasBoxContents, true);
+  assert.deepEqual(merged.gifts[1].items, ['Boneka Kecil', 'Tumbler', 'Dompet']);
+  assert.equal(merged.gifts[2].title, 'Gelang Special');
+  assert.equal(merged.gifts[2].hasBoxContents, false);
+  assert.equal(merged.gifts[2].isGrandFinale, true);
+  assert.deepEqual(merged.gifts[2].items, []);
+  assert.equal(merged.gifts[2].closingNote, '');
 });
 
 test('verifyAdminPin validates trimmed PINs strictly', () => {
@@ -49,13 +59,13 @@ test('3-stage gift sequence unlocks Gift #1 -> Gift #2 -> Gift #3 (3 taps)', () 
   state = tapCurrentGift(state, GIFTS_DATA);
   assert.deepEqual(state, { giftIndex: 0, taps: 1, revealed: true });
 
-  // Advance to Gift #2
+  // Advance to Gift #2 (Box Spesial Sophia)
   state = advanceToNextGift(state, GIFTS_DATA);
   assert.deepEqual(state, { giftIndex: 1, taps: 0, revealed: false });
   state = tapCurrentGift(state, GIFTS_DATA);
   assert.deepEqual(state, { giftIndex: 1, taps: 1, revealed: true });
 
-  // Advance to Gift #3 (requires 3 taps)
+  // Advance to Gift #3 (Gelang Spesial, requires 3 taps)
   state = advanceToNextGift(state, GIFTS_DATA);
   assert.deepEqual(state, { giftIndex: 2, taps: 0, revealed: false });
   state = tapCurrentGift(state, GIFTS_DATA);
@@ -88,8 +98,8 @@ test('splitConfigForFirestore and combineFirestoreStory round-trip custom media 
     },
     gifts: [
       { title: 'Warm Heating Pad', image: 'data:image/jpeg;base64,gift1img' },
-      { title: 'Gelang Emas' },
-      { title: 'Hampers Sophia', items: ['Boneka', 'Tumbler', 'Dompet'] },
+      { title: 'Hampers Sophia Custom', items: ['Boneka', 'Tumbler', 'Dompet'] },
+      { title: 'Gelang Emas Spesial' },
     ],
     audioDataUrl: oversizedAudio,
     audioName: 'lagu-panjang.mp3',
@@ -110,7 +120,10 @@ test('splitConfigForFirestore and combineFirestoreStory round-trip custom media 
   assert.equal(recombined.photos.childhoodMe, 'data:image/jpeg;base64,me_child');
   assert.equal(recombined.photos.welcome, DEFAULT_STORY_CONFIG.photos.welcome);
   assert.equal(recombined.gifts[0].image, 'data:image/jpeg;base64,gift1img');
-  assert.equal(recombined.gifts[1].title, 'Gelang Emas');
+  assert.equal(recombined.gifts[1].title, 'Hampers Sophia Custom');
+  assert.deepEqual(recombined.gifts[1].items, ['Boneka', 'Tumbler', 'Dompet']);
+  assert.equal(recombined.gifts[2].title, 'Gelang Emas Spesial');
+  assert.deepEqual(recombined.gifts[2].items, []);
 });
 
 test('formatFirebaseSyncError produces clear Indonesian messages for permission, service-disabled, and offline errors', () => {

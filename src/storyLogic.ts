@@ -15,6 +15,7 @@ export interface GiftItem {
   message: string;
   image: string;
   nextButtonText: string;
+  hasBoxContents: boolean;
   isGrandFinale: boolean;
   items: string[];
   closingNote: string;
@@ -53,6 +54,7 @@ export const GIFTS_DATA: GiftItem[] = [
       'Biar kalau lagi nggak nyaman atau nyeri pas datang bulan, ada yang bantu nenangin dan ngangetin kamu.',
     image: '/src/assets/images/gift_heating_pad_1797383204326.jpg',
     nextButtonText: 'Lanjut ke Gift #2',
+    hasBoxContents: false,
     isGrandFinale: false,
     items: [],
     closingNote: '',
@@ -60,31 +62,33 @@ export const GIFTS_DATA: GiftItem[] = [
   {
     id: 'gift-2',
     label: 'Gift #2',
-    stageTitle: 'Kejutan Kedua Untukmu',
+    stageTitle: 'Kejutan Kedua: Box Spesial Sophia',
     instruction: 'Tap kotak kado untuk membuka Gift #2',
     tapsRequired: 1,
-    title: 'Gelang Spesial',
-    message: 'Simbol kecil yang spesial buat nemenin kamu ke mana aja.',
-    image: '/src/assets/images/gift_special_bracelet_1797383205453.jpg',
+    title: 'Hampers Sophia',
+    message: 'Hadiah kedua yang dirangkai khusus buat kamu—coba lihat isinya satu per satu ya.',
+    image: '/src/assets/images/gift_hampers_sophia_1797383206551.jpg',
     nextButtonText: 'Lanjut ke Gift #3',
+    hasBoxContents: true,
     isGrandFinale: false,
-    items: [],
-    closingNote: '',
+    items: ['Boneka Kecil', 'Tumbler', 'Dompet'],
+    closingNote:
+      'Ini adalah isi di dalam box spesial Sophia—semoga setiap hal kecil di dalamnya selalu bikin kamu tersenyum.',
   },
   {
     id: 'gift-3',
     label: 'Gift #3',
-    stageTitle: 'Kejutan Terakhir: Kotak Spesial',
+    stageTitle: 'Kejutan Terakhir Untukmu',
     instruction: 'Tap 3 kali untuk membuka kejutan terakhir',
     tapsRequired: 3,
-    title: 'Hampers Sophia',
-    message: 'Hadiah penutup yang dirangkai khusus buat kamu—coba lihat isinya satu per satu ya.',
-    image: '/src/assets/images/gift_hampers_sophia_1797383206551.jpg',
+    title: 'Gelang Spesial',
+    message: 'Simbol kecil yang spesial buat nemenin kamu ke mana aja—hadiah penutup teristimewa untukmu.',
+    image: '/src/assets/images/gift_special_bracelet_1797383205453.jpg',
     nextButtonText: '',
+    hasBoxContents: false,
     isGrandFinale: true,
-    items: ['Boneka Kecil', 'Tumbler', 'Dompet'],
-    closingNote:
-      'Ini adalah hadiah terakhir di dalam box spesial Sophia—semoga setiap hal kecil di dalamnya selalu bikin kamu tersenyum.',
+    items: [],
+    closingNote: '',
   },
 ];
 
@@ -137,11 +141,23 @@ export function mergeStoryConfig(raw: unknown): StoryConfig {
   merged.gifts = base.gifts.map((defGift, idx) => {
     const incoming = rawGifts[idx];
     if (!incoming || typeof incoming !== 'object') return defGift;
+    const hasBox = defGift.hasBoxContents;
     return {
       ...defGift,
       ...incoming,
+      hasBoxContents: hasBox,
+      isGrandFinale: defGift.isGrandFinale,
       image: incoming.image || defGift.image,
-      items: Array.isArray(incoming.items) ? incoming.items : defGift.items,
+      items: hasBox
+        ? Array.isArray(incoming.items) && incoming.items.length > 0
+          ? incoming.items
+          : defGift.items
+        : [],
+      closingNote: hasBox
+        ? typeof incoming.closingNote === 'string' && incoming.closingNote.trim()
+          ? incoming.closingNote
+          : defGift.closingNote
+        : '',
     };
   });
 
@@ -286,6 +302,7 @@ export function splitConfigForFirestore(
     message: g.message,
     image: defaultConfig.gifts[idx]?.image || '',
     nextButtonText: g.nextButtonText,
+    hasBoxContents: g.hasBoxContents,
     isGrandFinale: g.isGrandFinale,
     items: g.items,
     closingNote: g.closingNote,
@@ -336,8 +353,19 @@ export function combineFirestoreStory(
     return {
       ...defGift,
       ...incoming,
+      hasBoxContents: defGift.hasBoxContents,
+      isGrandFinale: defGift.isGrandFinale,
       image: mediaDocs[slotKey] || defGift.image,
-      items: Array.isArray(incoming.items) ? incoming.items : defGift.items,
+      items: defGift.hasBoxContents
+        ? Array.isArray(incoming.items) && incoming.items.length > 0
+          ? incoming.items
+          : defGift.items
+        : [],
+      closingNote: defGift.hasBoxContents
+        ? typeof incoming.closingNote === 'string' && incoming.closingNote.trim()
+          ? incoming.closingNote
+          : defGift.closingNote
+        : '',
     };
   });
 

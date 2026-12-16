@@ -1822,9 +1822,9 @@
                 </div>
               </div>
 
-              <!-- Gift 2 -->
+              <!-- Gift 2 (Box Spesial Sophia) -->
               <div class="admin-gift-card">
-                <span class="field-label">Gift #2</span>
+                <span class="field-label">Gift #2 (Box Spesial Sophia)</span>
                 <div class="media-preview-wrap">
                   <img id="preview-gift-1" src="" alt="Preview Gift 2" />
                 </div>
@@ -1839,11 +1839,19 @@
                 </div>
                 <div class="field-group">
                   <label class="field-label" for="edit-gift-1-msg">Pesan Gift #2</label>
-                  <textarea id="edit-gift-1-msg" class="text-area" style="min-height: 82px"></textarea>
+                  <textarea id="edit-gift-1-msg" class="text-area" style="min-height: 70px"></textarea>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-1-items">Isi Box (pisahkan koma)</label>
+                  <input id="edit-gift-1-items" class="text-input" type="text" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-1-closing">Catatan Box Spesial</label>
+                  <input id="edit-gift-1-closing" class="text-input" type="text" />
                 </div>
               </div>
 
-              <!-- Gift 3 -->
+              <!-- Gift 3 (Grand Finale) -->
               <div class="admin-gift-card">
                 <span class="field-label">Gift #3 (Grand Finale)</span>
                 <div class="media-preview-wrap">
@@ -1860,15 +1868,7 @@
                 </div>
                 <div class="field-group">
                   <label class="field-label" for="edit-gift-2-msg">Pesan Utama Gift #3</label>
-                  <textarea id="edit-gift-2-msg" class="text-area" style="min-height: 70px"></textarea>
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="edit-gift-2-items">Isi Box (pisahkan koma)</label>
-                  <input id="edit-gift-2-items" class="text-input" type="text" />
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="edit-gift-2-closing">Kalimat Penutup Hangat</label>
-                  <input id="edit-gift-2-closing" class="text-input" type="text" />
+                  <textarea id="edit-gift-2-msg" class="text-area" style="min-height: 82px"></textarea>
                 </div>
               </div>
             </div>
@@ -1991,6 +1991,7 @@
               'Biar kalau lagi nggak nyaman atau nyeri pas datang bulan, ada yang bantu nenangin dan ngangetin kamu.',
             image: '/src/assets/images/gift_heating_pad_1797383204326.jpg',
             nextButtonText: 'Lanjut ke Gift #2',
+            hasBoxContents: false,
             isGrandFinale: false,
             items: [],
             closingNote: '',
@@ -1998,32 +1999,35 @@
           {
             id: 'gift-2',
             label: 'Gift #2',
-            stageTitle: 'Kejutan Kedua Untukmu',
+            stageTitle: 'Kejutan Kedua: Box Spesial Sophia',
             instruction: 'Tap kotak kado untuk membuka Gift #2',
             tapsRequired: 1,
-            title: 'Gelang Spesial',
-            message: 'Simbol kecil yang spesial buat nemenin kamu ke mana aja.',
-            image: '/src/assets/images/gift_special_bracelet_1797383205453.jpg',
+            title: 'Hampers Sophia',
+            message:
+              'Hadiah kedua yang dirangkai khusus buat kamu—coba lihat isinya satu per satu ya.',
+            image: '/src/assets/images/gift_hampers_sophia_1797383206551.jpg',
             nextButtonText: 'Lanjut ke Gift #3',
+            hasBoxContents: true,
             isGrandFinale: false,
-            items: [],
-            closingNote: '',
+            items: ['Boneka Kecil', 'Tumbler', 'Dompet'],
+            closingNote:
+              'Ini adalah isi di dalam box spesial Sophia—semoga setiap hal kecil di dalamnya selalu bikin kamu tersenyum.',
           },
           {
             id: 'gift-3',
             label: 'Gift #3',
-            stageTitle: 'Kejutan Terakhir: Kotak Spesial',
+            stageTitle: 'Kejutan Terakhir Untukmu',
             instruction: 'Tap 3 kali untuk membuka kejutan terakhir',
             tapsRequired: 3,
-            title: 'Hampers Sophia',
+            title: 'Gelang Spesial',
             message:
-              'Hadiah penutup yang dirangkai khusus buat kamu—coba lihat isinya satu per satu ya.',
-            image: '/src/assets/images/gift_hampers_sophia_1797383206551.jpg',
+              'Simbol kecil yang spesial buat nemenin kamu ke mana aja—hadiah penutup teristimewa untukmu.',
+            image: '/src/assets/images/gift_special_bracelet_1797383205453.jpg',
             nextButtonText: '',
+            hasBoxContents: false,
             isGrandFinale: true,
-            items: ['Boneka Kecil', 'Tumbler', 'Dompet'],
-            closingNote:
-              'Ini adalah hadiah terakhir di dalam box spesial Sophia—semoga setiap hal kecil di dalamnya selalu bikin kamu tersenyum.',
+            items: [],
+            closingNote: '',
           },
         ];
 
@@ -2125,16 +2129,28 @@
           if (!merged.photos.childhoodMe) merged.photos.childhoodMe = DEFAULT_IMAGES.childhoodMe;
           if (!merged.photos.childhoodPartner) merged.photos.childhoodPartner = DEFAULT_IMAGES.childhoodPartner;
 
-          // Merge 3 sequential gifts safely
+          // Merge 3 sequential gifts safely (Box Spesial Sophia belongs to Gift #2, Grand Finale to Gift #3)
           const rawGifts = Array.isArray(raw.gifts) ? raw.gifts : [];
           merged.gifts = base.gifts.map((defGift, idx) => {
             const incoming = rawGifts[idx];
             if (!incoming || typeof incoming !== 'object') return defGift;
+            const hasBox = Boolean(defGift.hasBoxContents);
             return {
               ...defGift,
               ...incoming,
+              hasBoxContents: hasBox,
+              isGrandFinale: Boolean(defGift.isGrandFinale),
               image: incoming.image || defGift.image,
-              items: Array.isArray(incoming.items) ? incoming.items : defGift.items,
+              items: hasBox
+                ? Array.isArray(incoming.items) && incoming.items.length > 0
+                  ? incoming.items
+                  : defGift.items
+                : [],
+              closingNote: hasBox
+                ? typeof incoming.closingNote === 'string' && incoming.closingNote.trim()
+                  ? incoming.closingNote
+                  : defGift.closingNote
+                : '',
             };
           });
 
@@ -2984,7 +3000,7 @@
             el.giftRevealTitle.textContent = gift.title;
             el.giftRevealMessage.textContent = gift.message;
 
-            if (gift.isGrandFinale && Array.isArray(gift.items) && gift.items.length > 0) {
+            if (gift.hasBoxContents && Array.isArray(gift.items) && gift.items.length > 0) {
               el.hamperItemsList.innerHTML = gift.items
                 .map(
                   (item, idx) =>
@@ -3339,8 +3355,8 @@
             if (titleIn) titleIn.value = g.title;
             if (msgIn) msgIn.value = g.message;
           });
-          document.getElementById('edit-gift-2-items').value = (cfg.gifts[2].items || []).join(', ');
-          document.getElementById('edit-gift-2-closing').value = cfg.gifts[2].closingNote || '';
+          document.getElementById('edit-gift-1-items').value = (cfg.gifts[1].items || []).join(', ');
+          document.getElementById('edit-gift-1-closing').value = cfg.gifts[1].closingNote || '';
 
           el.editWelcomeKicker.value = cfg.welcomeKicker;
           el.editWelcomeTitle.value = cfg.welcomeTitle;
@@ -3539,14 +3555,16 @@
             adminDraft.gifts[idx].title = (titleIn && titleIn.value.trim()) || GIFTS_DATA[idx].title;
             adminDraft.gifts[idx].message = (msgIn && msgIn.value.trim()) || GIFTS_DATA[idx].message;
           });
-          const itemsRaw = document.getElementById('edit-gift-2-items').value || '';
+          const itemsRaw = document.getElementById('edit-gift-1-items').value || '';
           const parsedItems = itemsRaw
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean);
-          adminDraft.gifts[2].items = parsedItems.length > 0 ? parsedItems : GIFTS_DATA[2].items;
-          adminDraft.gifts[2].closingNote =
-            document.getElementById('edit-gift-2-closing').value.trim() || GIFTS_DATA[2].closingNote;
+          adminDraft.gifts[1].items = parsedItems.length > 0 ? parsedItems : GIFTS_DATA[1].items;
+          adminDraft.gifts[1].closingNote =
+            document.getElementById('edit-gift-1-closing').value.trim() || GIFTS_DATA[1].closingNote;
+          adminDraft.gifts[2].items = [];
+          adminDraft.gifts[2].closingNote = '';
 
           let configToSave = cloneConfig(adminDraft);
           const firebasePayload = cloneConfig(adminDraft);
