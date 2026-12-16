@@ -15,7 +15,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
-  MEDIA_SLOT_IDS,
+  isMediaDocSlot,
   type MediaSlotId,
   type StoryConfig,
   DEFAULT_STORY_CONFIG,
@@ -65,10 +65,11 @@ const MEDIA_SUBCOLLECTION = 'media';
 
 const app: FirebaseApp = initializeApp(firebaseConfig);
 const db: Firestore = initializeFirestore(app, {
-  experimentalAutoDetectLongPolling: true,
+  experimentalForceLongPolling: true,
 });
 let analytics: Analytics | null = null;
-let knownExistingMediaSlots = new Set<MediaSlotId>();
+const syncedMediaValues = new Map<string, string>();
+let knownExistingMediaSlots = new Set<string>();
 
 isAnalyticsSupported()
   .then((supported) => {
@@ -102,7 +103,7 @@ function notifyStatus(patch: Partial<FirebaseSyncStatus>) {
   });
 }
 
-function withTimeout<T>(promise: Promise<T>, ms = 4500, label = 'Operasi Firestore timeout'): Promise<T> {
+function withTimeout<T>(promise: Promise<T>, ms = 25000, label = 'Operasi Firestore timeout'): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error(`${label} (timeout)`));
@@ -118,6 +119,17 @@ function withTimeout<T>(promise: Promise<T>, ms = 4500, label = 'Operasi Firesto
       }
     );
   });
+}
+
+async function runInSmallBatches<T>(
+  items: T[],
+  batchSize: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  for (let i = 0; i < items.length; i += batchSize) {
+    const slice = items.slice(i, i + batchSize);
+    await Promise.all(slice.map(worker));
+  }
 }
 
 export function handleFirestoreError(
@@ -142,18 +154,21 @@ export function handleFirestoreError(
   return friendly;
 }
 
-async function fetchMediaMap(): Promise<Partial<Record<MediaSlotId, string>>> {
-  const mediaMap: Partial<Record<MediaSlotId, string>> = {};
+async function fetchMediaMap(): Promise<Record<string, string>> {
+  const mediaMap: Record<string, string> = {};
   const mediaColRef = collection(db, STORY_COLLECTION, STORY_DOC_ID, MEDIA_SUBCOLLECTION);
-  const snap = await withTimeout(getDocs(query(mediaColRef, limit(20))), 5000, 'Memuat media Firebase');
-  const foundSlots = new Set<MediaSlotId>();
+  const snap = await withTimeout(getDocs(query(mediaColRef, limit(50))), 35000, 'Memuat media Firebase');
+  const foundSlots = new Set<string>();
+  syncedMediaValues.clear();
+
   snap.forEach((docSnap) => {
-    const slotId = docSnap.id as MediaSlotId;
+    const slotId = docSnap.id;
     const data = docSnap.data();
-    if (MEDIA_SLOT_IDS.includes(slotId)) {
+    if (isMediaDocSlot(slotId)) {
       foundSlots.add(slotId);
       if (typeof data?.dataUrl === 'string' && data.dataUrl.length > 0) {
         mediaMap[slotId] = data.dataUrl;
+        syncedMediaValues.set(slotId, data.dataUrl);
       }
     }
   });
@@ -169,7 +184,7 @@ export async function loadStoryFromFirestore(): Promise<{
 }> {
   const mainRef = doc(db, STORY_COLLECTION, STORY_DOC_ID);
   try {
-    const mainSnap = await withTimeout(getDocFromServer(mainRef), 4500, 'Memuat data Firebase');
+    const mainSnap = await withTimeout(getDocFromServer(mainRef), 20000, 'Memuat data Firebase');
     if (!mainSnap.exists()) {
       notifyStatus({
         connected: true,
@@ -202,38 +217,44 @@ export async function saveStoryToFirestore(config: StoryConfig): Promise<{
   const { mainDoc, mediaDocs, oversizedSlots } = splitConfigForFirestore(config, DEFAULT_STORY_CONFIG);
 
   try {
-    // 1. Write custom media docs & delete previously stored slots that were cleared
-    const mediaTasks: Promise<unknown>[] = [];
-    for (const slotId of MEDIA_SLOT_IDS) {
-      const slotRef = doc(db, STORY_COLLECTION, STORY_DOC_ID, MEDIA_SUBCOLLECTION, slotId);
-      const val = mediaDocs[slotId];
+    // 1. Collect only media slots that changed or were cleared
+    const ops: Array<{ type: 'set' | 'delete'; slotId: string; val?: string }> = [];
+    for (const [slotId, val] of Object.entries(mediaDocs)) {
       if (val) {
-        mediaTasks.push(
-          setDoc(slotRef, {
-            slot: slotId,
-            dataUrl: val,
-            updatedAt: mainDoc.updatedAt,
-          }).then(() => {
-            knownExistingMediaSlots.add(slotId);
-          })
-        );
+        if (syncedMediaValues.get(slotId) !== val) {
+          ops.push({ type: 'set', slotId, val });
+        }
       } else if (knownExistingMediaSlots.has(slotId)) {
-        mediaTasks.push(
-          deleteDoc(slotRef)
-            .catch(() => {})
-            .then(() => {
-              knownExistingMediaSlots.delete(slotId);
-            })
-        );
+        ops.push({ type: 'delete', slotId });
       }
     }
-    if (mediaTasks.length > 0) {
-      await withTimeout(Promise.all(mediaTasks), 8000, 'Menyimpan media ke Firebase');
+
+    if (ops.length > 0) {
+      await withTimeout(
+        runInSmallBatches(ops, 2, async (op) => {
+          const slotRef = doc(db, STORY_COLLECTION, STORY_DOC_ID, MEDIA_SUBCOLLECTION, op.slotId);
+          if (op.type === 'set' && op.val) {
+            await setDoc(slotRef, {
+              slot: op.slotId,
+              dataUrl: op.val,
+              updatedAt: mainDoc.updatedAt,
+            });
+            knownExistingMediaSlots.add(op.slotId);
+            syncedMediaValues.set(op.slotId, op.val);
+          } else {
+            await deleteDoc(slotRef).catch(() => {});
+            knownExistingMediaSlots.delete(op.slotId);
+            syncedMediaValues.delete(op.slotId);
+          }
+        }),
+        45000,
+        'Menyimpan media ke Firebase'
+      );
     }
 
     // 2. Commit main lightweight document last so listeners hydrate complete mediaVersion
     const mainRef = doc(db, STORY_COLLECTION, STORY_DOC_ID);
-    await withTimeout(setDoc(mainRef, mainDoc), 4500, 'Menyimpan cerita ke Firebase');
+    await withTimeout(setDoc(mainRef, mainDoc), 20000, 'Menyimpan cerita ke Firebase');
 
     const nowIso = new Date().toISOString();
     notifyStatus({
@@ -252,18 +273,21 @@ export async function saveStoryToFirestore(config: StoryConfig): Promise<{
 
 export async function resetStoryInFirestore(): Promise<{ ok: boolean; error?: string }> {
   try {
-    const deleteTasks = Array.from(knownExistingMediaSlots).map((slotId) =>
-      deleteDoc(doc(db, STORY_COLLECTION, STORY_DOC_ID, MEDIA_SUBCOLLECTION, slotId))
-        .catch(() => {})
-        .then(() => {
+    const slotsToDelete = Array.from(knownExistingMediaSlots);
+    if (slotsToDelete.length > 0) {
+      await withTimeout(
+        runInSmallBatches(slotsToDelete, 3, async (slotId) => {
+          await deleteDoc(doc(db, STORY_COLLECTION, STORY_DOC_ID, MEDIA_SUBCOLLECTION, slotId)).catch(() => {});
           knownExistingMediaSlots.delete(slotId);
-        })
-    );
-    if (deleteTasks.length > 0) {
-      await withTimeout(Promise.all(deleteTasks), 6000, 'Menghapus media Firebase');
+          syncedMediaValues.delete(slotId);
+        }),
+        30000,
+        'Menghapus media Firebase'
+      );
     }
+
     const { mainDoc } = splitConfigForFirestore(DEFAULT_STORY_CONFIG, DEFAULT_STORY_CONFIG);
-    await withTimeout(setDoc(doc(db, STORY_COLLECTION, STORY_DOC_ID), mainDoc), 4500, 'Reset cerita Firebase');
+    await withTimeout(setDoc(doc(db, STORY_COLLECTION, STORY_DOC_ID), mainDoc), 20000, 'Reset cerita Firebase');
 
     notifyStatus({
       connected: true,
@@ -278,12 +302,10 @@ export async function resetStoryInFirestore(): Promise<{ ok: boolean; error?: st
   }
 }
 
-export function subscribeToStoryUpdates(
-  onUpdate: (config: StoryConfig) => void
-): Unsubscribe {
+export function subscribeToStoryUpdates(onUpdate: (config: StoryConfig) => void): Unsubscribe {
   const mainRef = doc(db, STORY_COLLECTION, STORY_DOC_ID);
   let lastSeenVersion: unknown = null;
-  let cachedMedia: Partial<Record<MediaSlotId, string>> = {};
+  let cachedMedia: Record<string, string> = {};
 
   return onSnapshot(
     mainRef,

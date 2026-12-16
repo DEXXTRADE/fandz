@@ -2036,8 +2036,11 @@
         // =========================================================================
         const STORAGE_KEY = 'romantic_story_config_v2';
         const IDB_NAME = 'RomanticStoryMediaDB';
+        const IDB_VERSION = 2;
         const IDB_STORE = 'audioStore';
+        const IDB_CONFIG_STORE = 'configStore';
         const IDB_AUDIO_KEY = 'customBgm';
+        const IDB_CONFIG_KEY = 'fullStoryConfig';
 
         const DEFAULT_IMAGES = {
           welcome: '/src/assets/images/welcome_couple_portrait_1797381255397.jpg',
@@ -2103,10 +2106,13 @@
         let isGiftRevealed = false;
         let typewriterTimer = null;
         let isTypewriterDone = false;
+        let lastTypedStoryMessage = '';
         let lenisInstance = null;
         let lenisRafId = null;
 
         let adminDraft = null;
+        let hasPendingAdminEdits = false;
+        let remoteConfigApplied = false;
 
         function cloneConfig(cfg) {
           return JSON.parse(JSON.stringify(cfg));
@@ -2135,9 +2141,16 @@
             const incoming = rawGifts[idx];
             if (!incoming || typeof incoming !== 'object') return defGift;
             const hasBox = Boolean(defGift.hasBoxContents);
+            const rawStageTitle = typeof incoming.stageTitle === 'string' ? incoming.stageTitle : defGift.stageTitle;
+            const cleanStageTitle =
+              idx === 2 && rawStageTitle === 'Kejutan Terakhir: Kotak Spesial'
+                ? defGift.stageTitle
+                : rawStageTitle;
+
             return {
               ...defGift,
               ...incoming,
+              stageTitle: cleanStageTitle,
               hasBoxContents: hasBox,
               isGrandFinale: Boolean(defGift.isGrandFinale),
               image: incoming.image || defGift.image,
@@ -2179,18 +2192,21 @@
           }
         }
 
-        // IndexedDB fallback for large audio files
-        function openAudioDb() {
+        // IndexedDB cache for full media config & large audio files (bypasses ~5MB localStorage limit)
+        function openAppDb() {
           return new Promise((resolve, reject) => {
             if (!window.indexedDB) {
               reject(new Error('IndexedDB tidak tersedia'));
               return;
             }
-            const req = indexedDB.open(IDB_NAME, 1);
+            const req = indexedDB.open(IDB_NAME, IDB_VERSION);
             req.onupgradeneeded = () => {
               const db = req.result;
               if (!db.objectStoreNames.contains(IDB_STORE)) {
                 db.createObjectStore(IDB_STORE);
+              }
+              if (!db.objectStoreNames.contains(IDB_CONFIG_STORE)) {
+                db.createObjectStore(IDB_CONFIG_STORE);
               }
             };
             req.onsuccess = () => resolve(req.result);
@@ -2198,8 +2214,46 @@
           });
         }
 
+        async function saveConfigToIdb(cfg) {
+          const db = await openAppDb();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_CONFIG_STORE, 'readwrite');
+            tx.objectStore(IDB_CONFIG_STORE).put(cloneConfig(cfg), IDB_CONFIG_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        }
+
+        async function loadConfigFromIdb() {
+          try {
+            const db = await openAppDb();
+            return new Promise((resolve) => {
+              const tx = db.transaction(IDB_CONFIG_STORE, 'readonly');
+              const req = tx.objectStore(IDB_CONFIG_STORE).get(IDB_CONFIG_KEY);
+              req.onsuccess = () => resolve(req.result ? mergeConfig(req.result) : null);
+              req.onerror = () => resolve(null);
+            });
+          } catch {
+            return null;
+          }
+        }
+
+        async function clearConfigFromIdb() {
+          try {
+            const db = await openAppDb();
+            return new Promise((resolve) => {
+              const tx = db.transaction(IDB_CONFIG_STORE, 'readwrite');
+              tx.objectStore(IDB_CONFIG_STORE).delete(IDB_CONFIG_KEY);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => resolve();
+            });
+          } catch {
+            // ignore
+          }
+        }
+
         async function saveAudioToIdb(dataUrl) {
-          const db = await openAudioDb();
+          const db = await openAppDb();
           return new Promise((resolve, reject) => {
             const tx = db.transaction(IDB_STORE, 'readwrite');
             tx.objectStore(IDB_STORE).put(dataUrl, IDB_AUDIO_KEY);
@@ -2210,7 +2264,7 @@
 
         async function loadAudioFromIdb() {
           try {
-            const db = await openAudioDb();
+            const db = await openAppDb();
             return new Promise((resolve) => {
               const tx = db.transaction(IDB_STORE, 'readonly');
               const req = tx.objectStore(IDB_STORE).get(IDB_AUDIO_KEY);
@@ -2224,7 +2278,7 @@
 
         async function clearAudioFromIdb() {
           try {
-            const db = await openAudioDb();
+            const db = await openAppDb();
             return new Promise((resolve) => {
               const tx = db.transaction(IDB_STORE, 'readwrite');
               tx.objectStore(IDB_STORE).delete(IDB_AUDIO_KEY);
@@ -2234,6 +2288,52 @@
           } catch {
             // ignore
           }
+        }
+
+        async function saveConfigCache(fullCfg) {
+          let storedLocally = false;
+          try {
+            await saveConfigToIdb(fullCfg);
+            storedLocally = true;
+          } catch {
+            // ignore IDB failures and fall back to localStorage
+          }
+
+          if (fullCfg.audioDataUrl) {
+            try {
+              await saveAudioToIdb(fullCfg.audioDataUrl);
+            } catch {
+              // ignore
+            }
+          } else if (!fullCfg.audioInIdb) {
+            await clearAudioFromIdb();
+          }
+
+          const lsCopy = cloneConfig(fullCfg);
+          let lsRes = saveConfigToStorage(lsCopy);
+          if (!lsRes.ok && lsCopy.audioDataUrl) {
+            lsCopy.audioInIdb = true;
+            lsCopy.audioDataUrl = '';
+            lsRes = saveConfigToStorage(lsCopy);
+          }
+          if (!lsRes.ok) {
+            // Strip oversized base64 images for localStorage text-only fallback; IndexedDB keeps full media
+            const slimCopy = cloneConfig(lsCopy);
+            if (slimCopy.bgImage && slimCopy.bgImage.startsWith('data:')) slimCopy.bgImage = '';
+            Object.keys(slimCopy.photos).forEach((k) => {
+              if (typeof slimCopy.photos[k] === 'string' && slimCopy.photos[k].startsWith('data:')) {
+                slimCopy.photos[k] = DEFAULT_IMAGES[k] || '';
+              }
+            });
+            slimCopy.gifts.forEach((g, idx) => {
+              if (typeof g.image === 'string' && g.image.startsWith('data:')) {
+                g.image = GIFTS_DATA[idx].image;
+              }
+            });
+            lsRes = saveConfigToStorage(slimCopy);
+          }
+
+          return { ok: storedLocally || lsRes.ok, usedIdbFallback: !lsRes.ok && storedLocally };
         }
 
         // Automatic client-side image compression via Canvas
@@ -2709,6 +2809,7 @@
         function startTypewriter() {
           stopTypewriter();
           const fullText = appConfig.storyMessage || '';
+          lastTypedStoryMessage = fullText;
           const speed = Number(appConfig.typeSpeedMs) || 36;
           let index = 0;
 
@@ -2761,7 +2862,8 @@
         function finishTypewriter() {
           stopTypewriter();
           isTypewriterDone = true;
-          el.storyTypedText.textContent = appConfig.storyMessage || '';
+          lastTypedStoryMessage = appConfig.storyMessage || '';
+          el.storyTypedText.textContent = lastTypedStoryMessage;
           el.typewriterCursor.classList.add('is-done');
           el.skipTypewriterBtn.style.display = 'none';
           el.nextBtnWrap.classList.add('is-ready');
@@ -3373,6 +3475,7 @@
         async function openAdminModal() {
           if (pulseTween) pulseTween.pause();
           adminDraft = cloneConfig(appConfig);
+          hasPendingAdminEdits = false;
           el.adminStatusMsg.textContent = '';
           el.adminStatusMsg.classList.remove('is-error');
 
@@ -3388,12 +3491,17 @@
         }
 
         function closeAdminModal() {
+          hasPendingAdminEdits = false;
           el.adminModal.classList.remove('is-open');
           if (pulseTween && currentScreen === 'welcome') pulseTween.resume();
           if (!el.adminAudioPreview.paused) {
             el.adminAudioPreview.pause();
           }
         }
+
+        el.adminModal.addEventListener('input', () => {
+          hasPendingAdminEdits = true;
+        });
 
         el.editTypeSpeed.addEventListener('input', () => {
           el.typeSpeedLabel.textContent = describeTypeSpeed(Number(el.editTypeSpeed.value));
@@ -3406,8 +3514,9 @@
           try {
             el.adminStatusMsg.classList.remove('is-error');
             el.adminStatusMsg.textContent = 'Mengompresi gambar background...';
-            const compressed = await compressImageFile(file, 1440, 420000);
+            const compressed = await compressImageFile(file, 1280, 300000);
             adminDraft.bgImage = compressed;
+            hasPendingAdminEdits = true;
             updateAdminBgPreview(compressed);
             el.adminStatusMsg.textContent = 'Background siap disimpan.';
           } catch {
@@ -3420,6 +3529,7 @@
 
         el.clearBgImage.addEventListener('click', () => {
           adminDraft.bgImage = '';
+          hasPendingAdminEdits = true;
           updateAdminBgPreview('');
           el.adminStatusMsg.classList.remove('is-error');
           el.adminStatusMsg.textContent = 'Background dikembalikan ke gradasi bawaan.';
@@ -3433,8 +3543,9 @@
             try {
               el.adminStatusMsg.classList.remove('is-error');
               el.adminStatusMsg.textContent = 'Mengompresi foto...';
-              const compressed = await compressImageFile(file, 1000, 260000);
+              const compressed = await compressImageFile(file, 960, 210000);
               adminDraft.photos[slotKey] = compressed;
+              hasPendingAdminEdits = true;
               previewEl.src = compressed;
               el.adminStatusMsg.textContent = 'Foto siap disimpan.';
             } catch {
@@ -3447,6 +3558,7 @@
 
           clearBtn.addEventListener('click', () => {
             adminDraft.photos[slotKey] = DEFAULT_IMAGES[slotKey];
+            hasPendingAdminEdits = true;
             previewEl.src = DEFAULT_IMAGES[slotKey];
             el.adminStatusMsg.classList.remove('is-error');
             el.adminStatusMsg.textContent = 'Foto dikembalikan ke default.';
@@ -3476,8 +3588,9 @@
             try {
               el.adminStatusMsg.classList.remove('is-error');
               el.adminStatusMsg.textContent = `Mengompresi foto Gift #${idx + 1}...`;
-              const compressed = await compressImageFile(file, 1000, 260000);
+              const compressed = await compressImageFile(file, 960, 210000);
               adminDraft.gifts[idx].image = compressed;
+              hasPendingAdminEdits = true;
               previewEl.src = compressed;
               el.adminStatusMsg.textContent = `Foto Gift #${idx + 1} siap disimpan.`;
             } catch {
@@ -3490,6 +3603,7 @@
 
           clearBtn.addEventListener('click', () => {
             adminDraft.gifts[idx].image = GIFTS_DATA[idx].image;
+            hasPendingAdminEdits = true;
             previewEl.src = GIFTS_DATA[idx].image;
             el.adminStatusMsg.classList.remove('is-error');
             el.adminStatusMsg.textContent = `Foto Gift #${idx + 1} dikembalikan ke default.`;
@@ -3507,6 +3621,7 @@
             adminDraft.audioDataUrl = dataUrl;
             adminDraft.audioName = file.name;
             adminDraft.audioInIdb = false;
+            hasPendingAdminEdits = true;
             updateAdminAudioPreview(dataUrl, file.name);
             el.adminStatusMsg.textContent = 'Audio siap disimpan.';
           } catch {
@@ -3521,10 +3636,16 @@
           adminDraft.audioDataUrl = '';
           adminDraft.audioName = '';
           adminDraft.audioInIdb = false;
+          hasPendingAdminEdits = true;
           updateAdminAudioPreview('', '');
           el.adminStatusMsg.classList.remove('is-error');
           el.adminStatusMsg.textContent = 'Audio dikembalikan ke melodi bawaan.';
         });
+
+        function setAdminBusyState(busy) {
+          el.saveAdminBtn.disabled = busy;
+          el.resetDefaultBtn.disabled = busy;
+        }
 
         // Save Changes
         el.saveAdminBtn.addEventListener('click', async () => {
@@ -3535,129 +3656,124 @@
             return;
           }
 
-          adminDraft.welcomeKicker = el.editWelcomeKicker.value.trim() || DEFAULT_CONFIG.welcomeKicker;
-          adminDraft.welcomeTitle = el.editWelcomeTitle.value.trim() || DEFAULT_CONFIG.welcomeTitle;
-          adminDraft.welcomeCaption = el.editWelcomeCaption.value.trim() || DEFAULT_CONFIG.welcomeCaption;
-          adminDraft.startBtnText = el.editStartBtnText.value.trim() || DEFAULT_CONFIG.startBtnText;
-          adminDraft.storyTitle = el.editStoryTitle.value.trim() || DEFAULT_CONFIG.storyTitle;
-          adminDraft.nextBtnText = el.editNextBtnText.value.trim() || DEFAULT_CONFIG.nextBtnText;
-          adminDraft.childhoodMeLabel = el.editChildhoodMeLabel.value.trim() || DEFAULT_CONFIG.childhoodMeLabel;
-          adminDraft.childhoodPartnerLabel =
-            el.editChildhoodPartnerLabel.value.trim() || DEFAULT_CONFIG.childhoodPartnerLabel;
-          adminDraft.storyMessage = el.editStoryMessage.value || DEFAULT_CONFIG.storyMessage;
-          adminDraft.typeSpeedMs = Number(el.editTypeSpeed.value) || 36;
-          adminDraft.pin = newPin;
+          setAdminBusyState(true);
+          try {
+            adminDraft.welcomeKicker = el.editWelcomeKicker.value.trim() || DEFAULT_CONFIG.welcomeKicker;
+            adminDraft.welcomeTitle = el.editWelcomeTitle.value.trim() || DEFAULT_CONFIG.welcomeTitle;
+            adminDraft.welcomeCaption = el.editWelcomeCaption.value.trim() || DEFAULT_CONFIG.welcomeCaption;
+            adminDraft.startBtnText = el.editStartBtnText.value.trim() || DEFAULT_CONFIG.startBtnText;
+            adminDraft.storyTitle = el.editStoryTitle.value.trim() || DEFAULT_CONFIG.storyTitle;
+            adminDraft.nextBtnText = el.editNextBtnText.value.trim() || DEFAULT_CONFIG.nextBtnText;
+            adminDraft.childhoodMeLabel = el.editChildhoodMeLabel.value.trim() || DEFAULT_CONFIG.childhoodMeLabel;
+            adminDraft.childhoodPartnerLabel =
+              el.editChildhoodPartnerLabel.value.trim() || DEFAULT_CONFIG.childhoodPartnerLabel;
+            adminDraft.storyMessage = el.editStoryMessage.value || DEFAULT_CONFIG.storyMessage;
+            adminDraft.typeSpeedMs = Number(el.editTypeSpeed.value) || 36;
+            adminDraft.pin = newPin;
 
-          // Save 3 Gifts fields
-          [0, 1, 2].forEach((idx) => {
-            const titleIn = document.getElementById(`edit-gift-${idx}-title`);
-            const msgIn = document.getElementById(`edit-gift-${idx}-msg`);
-            adminDraft.gifts[idx].title = (titleIn && titleIn.value.trim()) || GIFTS_DATA[idx].title;
-            adminDraft.gifts[idx].message = (msgIn && msgIn.value.trim()) || GIFTS_DATA[idx].message;
-          });
-          const itemsRaw = document.getElementById('edit-gift-1-items').value || '';
-          const parsedItems = itemsRaw
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
-          adminDraft.gifts[1].items = parsedItems.length > 0 ? parsedItems : GIFTS_DATA[1].items;
-          adminDraft.gifts[1].closingNote =
-            document.getElementById('edit-gift-1-closing').value.trim() || GIFTS_DATA[1].closingNote;
-          adminDraft.gifts[2].items = [];
-          adminDraft.gifts[2].closingNote = '';
+            // Save 3 Gifts fields
+            [0, 1, 2].forEach((idx) => {
+              const titleIn = document.getElementById(`edit-gift-${idx}-title`);
+              const msgIn = document.getElementById(`edit-gift-${idx}-msg`);
+              adminDraft.gifts[idx].title = (titleIn && titleIn.value.trim()) || GIFTS_DATA[idx].title;
+              adminDraft.gifts[idx].message = (msgIn && msgIn.value.trim()) || GIFTS_DATA[idx].message;
+            });
+            const itemsRaw = document.getElementById('edit-gift-1-items').value || '';
+            const parsedItems = itemsRaw
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+            adminDraft.gifts[1].items = parsedItems.length > 0 ? parsedItems : GIFTS_DATA[1].items;
+            adminDraft.gifts[1].closingNote =
+              document.getElementById('edit-gift-1-closing').value.trim() || GIFTS_DATA[1].closingNote;
+            adminDraft.gifts[2].items = [];
+            adminDraft.gifts[2].closingNote = '';
 
-          let configToSave = cloneConfig(adminDraft);
-          const firebasePayload = cloneConfig(adminDraft);
-          if (!firebasePayload.audioDataUrl && firebasePayload.audioInIdb) {
-            firebasePayload.audioDataUrl = await loadAudioFromIdb();
-            firebasePayload.audioInIdb = false;
-          }
-
-          let saveRes = saveConfigToStorage(configToSave);
-
-          if (!saveRes.ok && configToSave.audioDataUrl) {
-            try {
-              await saveAudioToIdb(configToSave.audioDataUrl);
-              configToSave.audioInIdb = true;
-              configToSave.audioDataUrl = '';
-              saveRes = saveConfigToStorage(configToSave);
-            } catch {
-              // ignore
+            const fullPayload = cloneConfig(adminDraft);
+            if (!fullPayload.audioDataUrl && fullPayload.audioInIdb) {
+              fullPayload.audioDataUrl = await loadAudioFromIdb();
+              fullPayload.audioInIdb = false;
             }
-          } else if (!configToSave.audioDataUrl && !configToSave.audioInIdb) {
-            await clearAudioFromIdb();
-          }
 
-          if (!saveRes.ok) {
-            el.adminStatusMsg.classList.add('is-error');
-            el.adminStatusMsg.textContent = 'Penyimpanan lokal penuh. Kurangi ukuran foto atau ekspor JSON.';
-            return;
-          }
+            // Persist locally using IndexedDB + localStorage fallback, without ever blocking Firebase sync
+            await saveConfigCache(fullPayload);
 
-          appConfig = mergeConfig(configToSave);
-          applyConfigToDom();
-          await bgmEngine.loadAudioSource();
-          if (bgmEngine.isStarted) {
-            bgmEngine.startWithFadeIn();
-          }
-
-          const syncBridge = window.FirebaseStorySync;
-          if (syncBridge) {
-            el.adminStatusMsg.classList.remove('is-error');
-            el.adminStatusMsg.textContent = 'Menyimpan dan menyinkronkan ke Firebase...';
-            const fbRes = await syncBridge.saveStory(firebasePayload);
-            if (!fbRes.ok) {
-              el.adminStatusMsg.classList.add('is-error');
-              el.adminStatusMsg.textContent = `Tersimpan di perangkat ini, namun gagal ke Firebase: ${fbRes.error || 'Periksa aturan Firestore'}`;
-              return;
+            appConfig = mergeConfig(fullPayload);
+            hasPendingAdminEdits = false;
+            applyConfigToDom();
+            await bgmEngine.loadAudioSource();
+            if (bgmEngine.isStarted) {
+              bgmEngine.startWithFadeIn();
             }
-            ensureRealtimeSubscription(syncBridge);
-            if (fbRes.oversizedSlots && fbRes.oversizedSlots.length > 0) {
+
+            const syncBridge = window.FirebaseStorySync;
+            if (syncBridge) {
               el.adminStatusMsg.classList.remove('is-error');
-              el.adminStatusMsg.textContent =
-                'Tersimpan & sinkron ke Firebase (file audio terlalu besar untuk cloud sehingga hanya disimpan di perangkat ini).';
-              return;
+              el.adminStatusMsg.textContent = 'Menyimpan dan menyinkronkan ke Firebase...';
+              const fbRes = await syncBridge.saveStory(fullPayload);
+              if (!fbRes.ok) {
+                el.adminStatusMsg.classList.add('is-error');
+                el.adminStatusMsg.textContent = `Tersimpan di perangkat ini, namun gagal ke Firebase: ${fbRes.error || 'Periksa aturan Firestore'}`;
+                return;
+              }
+              ensureRealtimeSubscription(syncBridge);
+              if (fbRes.oversizedSlots && fbRes.oversizedSlots.length > 0) {
+                el.adminStatusMsg.classList.remove('is-error');
+                el.adminStatusMsg.textContent = fbRes.oversizedSlots.includes('audio')
+                  ? 'Tersimpan & sinkron ke Firebase (file audio > ~3,2 MB terlalu besar untuk cloud sehingga hanya disimpan di perangkat ini).'
+                  : 'Tersimpan & sinkron ke Firebase (sebagian media terlalu besar untuk cloud sehingga hanya disimpan di perangkat ini).';
+                return;
+              }
+              el.adminStatusMsg.classList.remove('is-error');
+              el.adminStatusMsg.textContent = 'Perubahan berhasil disimpan & disinkronkan ke Firebase!';
+            } else {
+              el.adminStatusMsg.classList.remove('is-error');
+              el.adminStatusMsg.textContent = 'Perubahan berhasil disimpan di penyimpanan lokal!';
             }
-            el.adminStatusMsg.classList.remove('is-error');
-            el.adminStatusMsg.textContent = 'Perubahan berhasil disimpan & disinkronkan ke Firebase!';
-          } else {
-            el.adminStatusMsg.classList.remove('is-error');
-            el.adminStatusMsg.textContent = 'Perubahan berhasil disimpan di penyimpanan lokal!';
+          } finally {
+            setAdminBusyState(false);
           }
         });
 
         // Reset to Default
         el.resetDefaultBtn.addEventListener('click', async () => {
-          localStorage.removeItem(STORAGE_KEY);
-          await clearAudioFromIdb();
-          appConfig = cloneConfig(DEFAULT_CONFIG);
-          adminDraft = cloneConfig(DEFAULT_CONFIG);
+          setAdminBusyState(true);
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+            await clearAudioFromIdb();
+            await clearConfigFromIdb();
+            appConfig = cloneConfig(DEFAULT_CONFIG);
+            adminDraft = cloneConfig(DEFAULT_CONFIG);
+            hasPendingAdminEdits = false;
 
-          applyConfigToDom();
-          populateAdminFields(adminDraft);
-          updateAdminAudioPreview('', '');
+            applyConfigToDom();
+            populateAdminFields(adminDraft);
+            updateAdminAudioPreview('', '');
 
-          await bgmEngine.loadAudioSource();
-          if (bgmEngine.isStarted) {
-            bgmEngine.startWithFadeIn();
-          }
-
-          const syncBridge = window.FirebaseStorySync;
-          if (syncBridge) {
-            el.adminStatusMsg.classList.remove('is-error');
-            el.adminStatusMsg.textContent = 'Mengembalikan pengaturan awal di Firebase...';
-            const resetRes = await syncBridge.resetStory();
-            if (!resetRes.ok) {
-              el.adminStatusMsg.classList.add('is-error');
-              el.adminStatusMsg.textContent = `Lokal di-reset, gagal reset Firebase: ${resetRes.error || ''}`;
-              return;
+            await bgmEngine.loadAudioSource();
+            if (bgmEngine.isStarted) {
+              bgmEngine.startWithFadeIn();
             }
-            ensureRealtimeSubscription(syncBridge);
-            el.adminStatusMsg.classList.remove('is-error');
-            el.adminStatusMsg.textContent = 'Konten dikembalikan ke pengaturan awal & disinkronkan ke Firebase.';
-          } else {
-            el.adminStatusMsg.classList.remove('is-error');
-            el.adminStatusMsg.textContent = 'Konten dikembalikan ke pengaturan awal.';
+
+            const syncBridge = window.FirebaseStorySync;
+            if (syncBridge) {
+              el.adminStatusMsg.classList.remove('is-error');
+              el.adminStatusMsg.textContent = 'Mengembalikan pengaturan awal di Firebase...';
+              const resetRes = await syncBridge.resetStory();
+              if (!resetRes.ok) {
+                el.adminStatusMsg.classList.add('is-error');
+                el.adminStatusMsg.textContent = `Lokal di-reset, gagal reset Firebase: ${resetRes.error || ''}`;
+                return;
+              }
+              ensureRealtimeSubscription(syncBridge);
+              el.adminStatusMsg.classList.remove('is-error');
+              el.adminStatusMsg.textContent = 'Konten dikembalikan ke pengaturan awal & disinkronkan ke Firebase.';
+            } else {
+              el.adminStatusMsg.classList.remove('is-error');
+              el.adminStatusMsg.textContent = 'Konten dikembalikan ke pengaturan awal.';
+            }
+          } finally {
+            setAdminBusyState(false);
           }
         });
 
@@ -3690,6 +3806,7 @@
             const parsed = JSON.parse(text);
             const merged = mergeConfig(parsed);
             adminDraft = merged;
+            hasPendingAdminEdits = true;
 
             populateAdminFields(adminDraft);
             updateAdminAudioPreview(adminDraft.audioDataUrl, adminDraft.audioName);
@@ -3729,33 +3846,27 @@
 
         async function applyRemoteConfig(remoteCfg) {
           if (!remoteCfg) return;
+          remoteConfigApplied = true;
+          const prevAudioSrc = bgmEngine.customSrc || '';
           const mergedRemote = mergeConfig(remoteCfg);
           appConfig = mergedRemote;
 
-          // Update fast local cache cleanly
-          const cacheCopy = cloneConfig(mergedRemote);
-          const cacheRes = saveConfigToStorage(cacheCopy);
-          if (!cacheRes.ok && cacheCopy.audioDataUrl) {
-            try {
-              await saveAudioToIdb(cacheCopy.audioDataUrl);
-              cacheCopy.audioInIdb = true;
-              cacheCopy.audioDataUrl = '';
-              saveConfigToStorage(cacheCopy);
-            } catch {
-              // ignore cache overflow
-            }
-          }
+          await saveConfigCache(mergedRemote);
 
           applyConfigToDom();
           await bgmEngine.loadAudioSource();
+          if (bgmEngine.isStarted && !bgmEngine.isMuted && bgmEngine.customSrc !== prevAudioSrc) {
+            bgmEngine.startWithFadeIn();
+          }
 
-          if (currentScreen === 'story' && !isTypewriterDone && el.storyTypedText.textContent.length === 0) {
+          if (currentScreen === 'story' && !isTypewriterDone && appConfig.storyMessage !== lastTypedStoryMessage) {
             startTypewriter();
           }
 
-          if (el.adminModal.classList.contains('is-open')) {
-            // Preserve unsaved admin edits only; refresh connection state silently
-            return;
+          if (el.adminModal.classList.contains('is-open') && !hasPendingAdminEdits) {
+            adminDraft = cloneConfig(appConfig);
+            populateAdminFields(adminDraft);
+            updateAdminAudioPreview(adminDraft.audioDataUrl, adminDraft.audioName);
           }
         }
 
@@ -3798,6 +3909,21 @@
         // =========================================================================
         applyConfigToDom();
         bgmEngine.loadAudioSource();
+
+        // Hydrate full media cache from IndexedDB if available without overwriting newer Firestore data
+        loadConfigFromIdb().then(async (idbCfg) => {
+          if (!idbCfg || remoteConfigApplied) return;
+          const prevAudioSrc = bgmEngine.customSrc || '';
+          appConfig = idbCfg;
+          applyConfigToDom();
+          await bgmEngine.loadAudioSource();
+          if (bgmEngine.isStarted && !bgmEngine.isMuted && bgmEngine.customSrc !== prevAudioSrc) {
+            bgmEngine.startWithFadeIn();
+          }
+          if (currentScreen === 'story' && !isTypewriterDone && appConfig.storyMessage !== lastTypedStoryMessage) {
+            startTypewriter();
+          }
+        });
 
         const params = new URLSearchParams(window.location.search);
         if (params.get('autostart') === '1') {

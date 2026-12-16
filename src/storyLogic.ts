@@ -142,9 +142,16 @@ export function mergeStoryConfig(raw: unknown): StoryConfig {
     const incoming = rawGifts[idx];
     if (!incoming || typeof incoming !== 'object') return defGift;
     const hasBox = defGift.hasBoxContents;
+    const rawStageTitle = typeof incoming.stageTitle === 'string' ? incoming.stageTitle : defGift.stageTitle;
+    const cleanStageTitle =
+      idx === 2 && rawStageTitle === 'Kejutan Terakhir: Kotak Spesial'
+        ? defGift.stageTitle
+        : rawStageTitle;
+
     return {
       ...defGift,
       ...incoming,
+      stageTitle: cleanStageTitle,
       hasBoxContents: hasBox,
       isGrandFinale: defGift.isGrandFinale,
       image: incoming.image || defGift.image,
@@ -213,7 +220,7 @@ export function registerSecretTapTimestamps(
   return { triggered: false, timestamps: recent };
 }
 
-export const MEDIA_SLOT_IDS = [
+export const IMAGE_MEDIA_SLOT_IDS = [
   'bgImage',
   'welcome',
   'story',
@@ -222,16 +229,24 @@ export const MEDIA_SLOT_IDS = [
   'gift-0',
   'gift-1',
   'gift-2',
-  'audio',
 ] as const;
+
+export const MEDIA_SLOT_IDS = [...IMAGE_MEDIA_SLOT_IDS, 'audio'] as const;
 
 export type MediaSlotId = (typeof MEDIA_SLOT_IDS)[number];
 
 export const FIRESTORE_DOC_MAX_BYTES = 780_000;
+export const AUDIO_CHUNK_SIZE = 550_000;
+export const MAX_AUDIO_CHUNKS = 8;
+
+export function isMediaDocSlot(id: string): boolean {
+  if ((MEDIA_SLOT_IDS as readonly string[]).includes(id)) return true;
+  return /^audio-chunk-\d+$/.test(id);
+}
 
 export interface FirestoreSplitResult {
   mainDoc: Record<string, unknown>;
-  mediaDocs: Record<MediaSlotId, string | null>;
+  mediaDocs: Record<string, string | null>;
   oversizedSlots: MediaSlotId[];
 }
 
@@ -241,7 +256,7 @@ export function splitConfigForFirestore(
   maxBytes: number = FIRESTORE_DOC_MAX_BYTES
 ): FirestoreSplitResult {
   const normalized = mergeStoryConfig(config);
-  const mediaDocs: Record<MediaSlotId, string | null> = {
+  const mediaDocs: Record<string, string | null> = {
     bgImage: null,
     welcome: null,
     story: null,
@@ -252,8 +267,12 @@ export function splitConfigForFirestore(
     'gift-2': null,
     audio: null,
   };
+  for (let i = 0; i < MAX_AUDIO_CHUNKS; i += 1) {
+    mediaDocs[`audio-chunk-${i}`] = null;
+  }
+
   const oversizedSlots: MediaSlotId[] = [];
-  const customMediaSlots: MediaSlotId[] = [];
+  const customMediaSlots: string[] = [];
 
   const checkSlot = (slot: MediaSlotId, val: string | undefined, defaultVal: string | undefined) => {
     if (!val || val === defaultVal) {
@@ -280,16 +299,27 @@ export function splitConfigForFirestore(
     checkSlot(slot, normalized.gifts[idx]?.image, defaultConfig.gifts[idx]?.image);
   });
 
+  let audioChunkCount = 0;
+  let hasCloudAudio = false;
   if (normalized.audioDataUrl) {
-    if (normalized.audioDataUrl.length > maxBytes) {
-      oversizedSlots.push('audio');
-      mediaDocs.audio = null;
-    } else {
+    const maxChunkTotal =
+      maxBytes < FIRESTORE_DOC_MAX_BYTES ? maxBytes : AUDIO_CHUNK_SIZE * MAX_AUDIO_CHUNKS;
+    if (normalized.audioDataUrl.length <= Math.min(maxBytes, AUDIO_CHUNK_SIZE)) {
       mediaDocs.audio = normalized.audioDataUrl;
       customMediaSlots.push('audio');
+      hasCloudAudio = true;
+    } else if (normalized.audioDataUrl.length <= maxChunkTotal) {
+      const totalChunks = Math.ceil(normalized.audioDataUrl.length / AUDIO_CHUNK_SIZE);
+      audioChunkCount = totalChunks;
+      for (let i = 0; i < totalChunks; i += 1) {
+        const chunkKey = `audio-chunk-${i}`;
+        mediaDocs[chunkKey] = normalized.audioDataUrl.slice(i * AUDIO_CHUNK_SIZE, (i + 1) * AUDIO_CHUNK_SIZE);
+        customMediaSlots.push(chunkKey);
+      }
+      hasCloudAudio = true;
+    } else {
+      oversizedSlots.push('audio');
     }
-  } else {
-    mediaDocs.audio = null;
   }
 
   const lightGifts = normalized.gifts.map((g, idx) => ({
@@ -321,7 +351,8 @@ export function splitConfigForFirestore(
     storyMessage: normalized.storyMessage,
     nextBtnText: normalized.nextBtnText,
     typeSpeedMs: normalized.typeSpeedMs,
-    audioName: mediaDocs.audio ? normalized.audioName : '',
+    audioName: hasCloudAudio ? normalized.audioName : '',
+    audioChunkCount,
     gifts: lightGifts,
     customMediaSlots,
     mediaVersion: Date.now(),
@@ -333,7 +364,7 @@ export function splitConfigForFirestore(
 
 export function combineFirestoreStory(
   mainDoc: Record<string, unknown> | null | undefined,
-  mediaDocs: Partial<Record<MediaSlotId, string | null | undefined>>,
+  mediaDocs: Record<string, string | null | undefined>,
   defaultConfig: StoryConfig = DEFAULT_STORY_CONFIG
 ): StoryConfig {
   const baseInput: Record<string, unknown> = mainDoc ? { ...mainDoc } : {};
@@ -350,9 +381,16 @@ export function combineFirestoreStory(
       ? incomingGifts[idx]
       : {}) as Partial<GiftItem>;
     const slotKey = `gift-${idx}` as MediaSlotId;
+    const rawStageTitle = typeof incoming.stageTitle === 'string' ? incoming.stageTitle : defGift.stageTitle;
+    const cleanStageTitle =
+      idx === 2 && rawStageTitle === 'Kejutan Terakhir: Kotak Spesial'
+        ? defGift.stageTitle
+        : rawStageTitle;
+
     return {
       ...defGift,
       ...incoming,
+      stageTitle: cleanStageTitle,
       hasBoxContents: defGift.hasBoxContents,
       isGrandFinale: defGift.isGrandFinale,
       image: mediaDocs[slotKey] || defGift.image,
@@ -369,12 +407,30 @@ export function combineFirestoreStory(
     };
   });
 
+  let audioDataUrl = mediaDocs.audio || '';
+  const chunkCount = Number(baseInput.audioChunkCount) || 0;
+  if (!audioDataUrl && chunkCount > 0) {
+    const parts: string[] = [];
+    let complete = true;
+    for (let i = 0; i < chunkCount; i += 1) {
+      const chunk = mediaDocs[`audio-chunk-${i}`];
+      if (!chunk) {
+        complete = false;
+        break;
+      }
+      parts.push(chunk);
+    }
+    if (complete) {
+      audioDataUrl = parts.join('');
+    }
+  }
+
   return mergeStoryConfig({
     ...baseInput,
     bgImage: mediaDocs.bgImage || '',
     photos,
     gifts,
-    audioDataUrl: mediaDocs.audio || '',
+    audioDataUrl,
     audioInIdb: false,
   });
 }
@@ -403,7 +459,7 @@ export function formatFirebaseSyncError(error: unknown): string {
     return 'Akses Firestore ditolak (permission-denied). Periksa Firestore Rules di Firebase Console project fandz-63248.';
   }
   if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network') || lower.includes('timeout')) {
-    return 'Server Firestore (fandz-63248) tidak merespons (pastikan Firestore Database sudah dibuat & aktif di Firebase Console). Data tetap aman tersimpan di perangkat ini.';
+    return 'Koneksi ke Firestore lambat atau terputus. Coba klik Simpan sekali lagi; data tetap tersimpan di perangkat ini.';
   }
   return `Gagal sinkronisasi Firebase: ${message}`;
 }

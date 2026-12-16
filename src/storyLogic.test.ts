@@ -13,7 +13,9 @@ import {
   splitConfigForFirestore,
   combineFirestoreStory,
   formatFirebaseSyncError,
-  FIRESTORE_DOC_MAX_BYTES,
+  AUDIO_CHUNK_SIZE,
+  MAX_AUDIO_CHUNKS,
+  isMediaDocSlot,
 } from './storyLogic';
 
 test('mergeStoryConfig preserves childhood photos, bgImage, and migrates Box Spesial Sophia to Gift #2 cleanly', () => {
@@ -25,7 +27,12 @@ test('mergeStoryConfig preserves childhood photos, bgImage, and migrates Box Spe
     gifts: [
       { title: 'Heating Pad Custom' },
       { title: 'Hampers Sophia', items: [] },
-      { title: 'Gelang Special', items: ['Boneka Kecil', 'Tumbler', 'Dompet'], closingNote: 'legacy note' },
+      {
+        stageTitle: 'Kejutan Terakhir: Kotak Spesial',
+        title: 'Gelang Special',
+        items: ['Boneka Kecil', 'Tumbler', 'Dompet'],
+        closingNote: 'legacy note',
+      },
     ],
   });
 
@@ -39,6 +46,7 @@ test('mergeStoryConfig preserves childhood photos, bgImage, and migrates Box Spe
   assert.equal(merged.gifts[1].title, 'Hampers Sophia');
   assert.equal(merged.gifts[1].hasBoxContents, true);
   assert.deepEqual(merged.gifts[1].items, ['Boneka Kecil', 'Tumbler', 'Dompet']);
+  assert.equal(merged.gifts[2].stageTitle, 'Kejutan Terakhir Untukmu');
   assert.equal(merged.gifts[2].title, 'Gelang Special');
   assert.equal(merged.gifts[2].hasBoxContents, false);
   assert.equal(merged.gifts[2].isGrandFinale, true);
@@ -88,8 +96,8 @@ test('registerSecretTapTimestamps opens admin on 5 taps within window', () => {
   assert.equal(fifth.timestamps.length, 0);
 });
 
-test('splitConfigForFirestore and combineFirestoreStory round-trip custom media safely under 1MB cap', () => {
-  const oversizedAudio = 'data:audio/mp3;base64,' + 'A'.repeat(FIRESTORE_DOC_MAX_BYTES + 100);
+test('splitConfigForFirestore and combineFirestoreStory round-trip chunked audio and reject over-cap audio', () => {
+  const chunkableAudio = 'data:audio/mp3;base64,' + 'B'.repeat(AUDIO_CHUNK_SIZE * 2 + 5000);
   const customCfg = mergeStoryConfig({
     welcomeTitle: 'Cerita Firebase Kita',
     bgImage: 'data:image/jpeg;base64,custombg',
@@ -101,18 +109,25 @@ test('splitConfigForFirestore and combineFirestoreStory round-trip custom media 
       { title: 'Hampers Sophia Custom', items: ['Boneka', 'Tumbler', 'Dompet'] },
       { title: 'Gelang Emas Spesial' },
     ],
-    audioDataUrl: oversizedAudio,
-    audioName: 'lagu-panjang.mp3',
+    audioDataUrl: chunkableAudio,
+    audioName: 'lagu-romantis.mp3',
   });
 
   const split = splitConfigForFirestore(customCfg, DEFAULT_STORY_CONFIG);
   assert.equal(split.mainDoc.welcomeTitle, 'Cerita Firebase Kita');
+  assert.equal(split.mainDoc.audioChunkCount, 3);
+  assert.equal(split.mainDoc.audioName, 'lagu-romantis.mp3');
   assert.equal(split.mediaDocs.bgImage, 'data:image/jpeg;base64,custombg');
   assert.equal(split.mediaDocs.childhoodMe, 'data:image/jpeg;base64,me_child');
   assert.equal(split.mediaDocs['gift-0'], 'data:image/jpeg;base64,gift1img');
   assert.equal(split.mediaDocs.welcome, null);
   assert.equal(split.mediaDocs.audio, null);
-  assert.deepEqual(split.oversizedSlots, ['audio']);
+  assert.ok(split.mediaDocs['audio-chunk-0']);
+  assert.ok(split.mediaDocs['audio-chunk-1']);
+  assert.ok(split.mediaDocs['audio-chunk-2']);
+  assert.equal(split.mediaDocs['audio-chunk-3'], null);
+  assert.deepEqual(split.oversizedSlots, []);
+  assert.equal(isMediaDocSlot('audio-chunk-2'), true);
 
   const recombined = combineFirestoreStory(split.mainDoc, split.mediaDocs, DEFAULT_STORY_CONFIG);
   assert.equal(recombined.welcomeTitle, 'Cerita Firebase Kita');
@@ -124,9 +139,20 @@ test('splitConfigForFirestore and combineFirestoreStory round-trip custom media 
   assert.deepEqual(recombined.gifts[1].items, ['Boneka', 'Tumbler', 'Dompet']);
   assert.equal(recombined.gifts[2].title, 'Gelang Emas Spesial');
   assert.deepEqual(recombined.gifts[2].items, []);
+  assert.equal(recombined.audioDataUrl, chunkableAudio);
+  assert.equal(recombined.audioName, 'lagu-romantis.mp3');
+
+  const tooLargeAudio = 'data:audio/mp3;base64,' + 'C'.repeat(AUDIO_CHUNK_SIZE * MAX_AUDIO_CHUNKS + 100);
+  const splitOversized = splitConfigForFirestore(
+    mergeStoryConfig({ audioDataUrl: tooLargeAudio, audioName: 'raksasa.mp3' }),
+    DEFAULT_STORY_CONFIG
+  );
+  assert.deepEqual(splitOversized.oversizedSlots, ['audio']);
+  assert.equal(splitOversized.mainDoc.audioChunkCount, 0);
+  assert.equal(splitOversized.mainDoc.audioName, '');
 });
 
-test('formatFirebaseSyncError produces clear Indonesian messages for permission, service-disabled, and offline errors', () => {
+test('formatFirebaseSyncError produces clear Indonesian messages for permission, service-disabled, and offline/timeout errors', () => {
   const disabled = formatFirebaseSyncError(new Error('Permission denied on the service.'));
   assert.match(disabled, /belum diaktifkan/i);
   assert.match(disabled, /fandz-63248/);
@@ -136,11 +162,13 @@ test('formatFirebaseSyncError produces clear Indonesian messages for permission,
   assert.match(perm, /fandz-63248/);
 
   const offline = formatFirebaseSyncError(new Error('Failed to get document because the client is offline.'));
-  assert.match(offline, /tidak merespons/i);
-  assert.match(offline, /fandz-63248/);
+  assert.match(offline, /lambat atau terputus/i);
+
+  const timeout = formatFirebaseSyncError(new Error('Memuat data Firebase (timeout)'));
+  assert.match(timeout, /lambat atau terputus/i);
 });
 
-test('index.html includes GIFTS_DATA, childhood photos, firebaseSync module, zero emojis, and GSAP + Lenis CDNs', () => {
+test('index.html includes GIFTS_DATA, childhood photos, firebaseSync module, IndexedDB configStore, zero emojis, and GSAP + Lenis CDNs', () => {
   const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
   assert.match(html, /const GIFTS_DATA = \[/);
   assert.match(html, /Heating Pad Portable/);
@@ -149,6 +177,7 @@ test('index.html includes GIFTS_DATA, childhood photos, firebaseSync module, zer
   assert.match(html, /childhood-me-photo/);
   assert.match(html, /childhood-partner-photo/);
   assert.match(html, /input-bg-image/);
+  assert.match(html, /configStore/);
   assert.match(html, /src="\/src\/firebaseSync\.ts"/);
   assert.match(html, /gsap@3\.12\.5\/dist\/gsap\.min\.js/);
   assert.match(html, /lenis@1\.1\.18\/dist\/lenis\.min\.js/);
