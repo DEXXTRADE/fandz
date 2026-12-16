@@ -1,0 +1,3661 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Surat &amp; Kejutan Romantis</title>
+    <meta
+      name="description"
+      content="Pengalaman cerita interaktif romantis dengan musik latar, efek mesin tik, animasi kado 3D, dan panel admin tersembunyi."
+    />
+    <meta property="og:title" content="Surat &amp; Kejutan Romantis" />
+    <meta
+      property="og:description"
+      content="Pengalaman cerita interaktif romantis dengan musik latar, efek mesin tik, animasi kado 3D, dan panel admin tersembunyi."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Google Fonts: Cormorant Garamond (Editorial Serif) & Plus Jakarta Sans (Clean Body) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- GSAP & Lenis via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+
+    <style>
+      :root {
+        /* 60-30-10 Romantic Editorial Palette */
+        --bg-ivory: #fbf7f4;
+        --bg-blush: #f3e6e0;
+        --bg-sand: #ead8d0;
+        --surface-paper: #fffcf9;
+        --surface-glass: rgba(255, 252, 249, 0.82);
+        --surface-glass-strong: rgba(255, 252, 249, 0.94);
+
+        --ink-primary: #331e22;
+        --ink-secondary: #684c51;
+        --ink-muted: #8b6f74;
+
+        --accent-wine: #8c3b4a;
+        --accent-wine-hover: #732d3a;
+        --accent-rose: #c77d84;
+        --accent-gold: #c49a62;
+        --accent-gold-light: #e5cba3;
+
+        --border-hairline: rgba(140, 59, 74, 0.14);
+        --border-strong: rgba(140, 59, 74, 0.28);
+        --shadow-soft: 0 20px 50px -15px rgba(51, 30, 34, 0.12);
+        --shadow-polaroid: 0 24px 48px -18px rgba(51, 30, 34, 0.18), 0 4px 12px rgba(51, 30, 34, 0.05);
+
+        --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+        --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+        --radius-frame: 18px;
+        --radius-card: 22px;
+        --radius-btn: 999px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        width: 100%;
+        font-family: var(--font-sans);
+        color: var(--ink-primary);
+        background-color: var(--bg-ivory);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        overflow-x: hidden;
+      }
+
+      /* Romantic layered warm backdrop (supports custom uploaded background image) */
+      .ambient-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background:
+          radial-gradient(circle at 15% 18%, rgba(232, 198, 192, 0.55) 0%, transparent 48%),
+          radial-gradient(circle at 86% 22%, rgba(229, 203, 163, 0.35) 0%, transparent 44%),
+          radial-gradient(circle at 50% 88%, rgba(217, 173, 168, 0.42) 0%, transparent 55%),
+          linear-gradient(160deg, var(--bg-ivory) 0%, var(--bg-blush) 52%, var(--bg-sand) 100%);
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        transition: opacity 350ms ease;
+      }
+
+      .ambient-backdrop.has-custom-bg::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          160deg,
+          rgba(251, 247, 244, 0.72) 0%,
+          rgba(243, 230, 224, 0.76) 55%,
+          rgba(234, 216, 208, 0.8) 100%
+        );
+      }
+
+      /* Subtle warm atmospheric vignette overlay */
+      .ambient-grain {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background: radial-gradient(circle at 50% 50%, transparent 55%, rgba(112, 68, 74, 0.05) 100%);
+      }
+
+      /* Floating celebration canvas */
+      #celebration-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 35;
+        pointer-events: none;
+      }
+
+      /* Accessible focus styles */
+      :focus-visible {
+        outline: 2px solid var(--accent-wine);
+        outline-offset: 3px;
+      }
+
+      button {
+        font-family: var(--font-sans);
+        cursor: pointer;
+        border: none;
+        background: none;
+        color: inherit;
+      }
+
+      /* Floating audio toggle (hidden until Start clicked) */
+      .audio-fab {
+        position: fixed;
+        top: max(16px, env(safe-area-inset-top));
+        left: max(16px, env(safe-area-inset-left));
+        z-index: 40;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 16px 0 12px;
+        border-radius: var(--radius-btn);
+        background: var(--surface-glass-strong);
+        border: 1px solid var(--border-hairline);
+        box-shadow: 0 10px 25px -8px rgba(51, 30, 34, 0.16);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        color: var(--ink-primary);
+        font-size: 13px;
+        font-weight: 500;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-8px);
+        transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+      }
+
+      .audio-fab.is-visible {
+        visibility: visible;
+      }
+
+      .audio-fab:hover {
+        background: var(--surface-paper);
+        border-color: var(--border-strong);
+        transform: translateY(-1px);
+      }
+
+      .audio-wave-svg {
+        width: 20px;
+        height: 20px;
+        color: var(--accent-wine);
+        flex-shrink: 0;
+      }
+
+      .audio-fab.is-playing .wave-bar {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: wavePulse 1.1s ease-in-out infinite;
+      }
+      .audio-fab.is-playing .wave-bar-2 {
+        animation-delay: 0.18s;
+      }
+      .audio-fab.is-playing .wave-bar-3 {
+        animation-delay: 0.36s;
+      }
+      .audio-fab.is-playing .wave-bar-4 {
+        animation-delay: 0.54s;
+      }
+
+      @keyframes wavePulse {
+        0%,
+        100% {
+          transform: scaleY(0.45);
+        }
+        50% {
+          transform: scaleY(1);
+        }
+      }
+
+      /* Invisible 5-tap Admin Hotspot in Top-Right */
+      #admin-hotspot {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 68px;
+        height: 68px;
+        z-index: 45;
+        opacity: 0;
+        background: transparent;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* App Viewport Shell */
+      .app-stage {
+        position: relative;
+        z-index: 10;
+        min-height: 100dvh;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px);
+      }
+
+      /* Screen container rules */
+      .screen {
+        display: none;
+        width: 100%;
+        max-width: 1120px;
+        margin: 0 auto;
+      }
+
+      .screen.is-active {
+        display: flex;
+      }
+
+      /* ================= SCREEN 1: WELCOME ================= */
+      .screen-welcome {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: clamp(14px, 2.2dvh, 24px);
+        max-width: 680px;
+      }
+
+      .welcome-crest-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 6px;
+        border-radius: 50%;
+        color: var(--accent-wine);
+        transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .welcome-crest-btn:hover {
+        transform: scale(1.06);
+      }
+
+      .welcome-header {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .welcome-kicker {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        color: var(--ink-secondary);
+      }
+
+      .welcome-title {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: clamp(2rem, 4.2vw, 3.15rem);
+        font-weight: 600;
+        line-height: 1.08;
+        color: var(--ink-primary);
+        text-wrap: balance;
+      }
+
+      /* Polaroid / Editorial Matte Frame */
+      .polaroid-frame {
+        position: relative;
+        width: min(78vw, clamp(235px, 34dvh, 324px));
+        padding: 12px 12px 18px;
+        background: var(--surface-paper);
+        border-radius: 16px;
+        border: 1px solid rgba(140, 59, 74, 0.1);
+        box-shadow: var(--shadow-polaroid);
+        transform: rotate(-1.2deg);
+        transition: transform 350ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .polaroid-frame:hover {
+        transform: rotate(0deg) translateY(-3px);
+      }
+
+      @media (min-width: 768px) {
+        .polaroid-frame {
+          padding: 14px 14px 20px;
+        }
+      }
+
+      .polaroid-media {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        border-radius: 10px;
+        overflow: hidden;
+        background: linear-gradient(135deg, #efe1da 0%, #e5ccc4 100%);
+      }
+
+      .polaroid-media img,
+      .story-photo-box img,
+      .childhood-photo-box img,
+      .gift-photo-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .polaroid-caption {
+        margin-top: 12px;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 1.15rem;
+        color: var(--ink-secondary);
+        line-height: 1.3;
+      }
+
+      /* Primary Romantic CTA Button */
+      .btn-primary {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-height: 50px;
+        padding: 14px 36px;
+        border-radius: var(--radius-btn);
+        background: var(--accent-wine);
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        box-shadow: 0 12px 28px -8px rgba(140, 59, 74, 0.45);
+        transition:
+          background-color 180ms ease,
+          transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 180ms ease;
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-wine-hover);
+        transform: translateY(-2px);
+        box-shadow: 0 16px 34px -8px rgba(140, 59, 74, 0.55);
+      }
+
+      .btn-primary:active {
+        transform: translateY(0) scale(0.98);
+      }
+
+      .start-cta-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .start-glow-halo {
+        position: absolute;
+        inset: -5px;
+        border-radius: var(--radius-btn);
+        background: radial-gradient(circle, rgba(140, 59, 74, 0.34) 0%, rgba(199, 125, 132, 0.14) 60%, transparent 100%);
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.45;
+      }
+
+      .start-cta-wrap .btn-primary {
+        position: relative;
+        z-index: 1;
+      }
+
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 10px 20px;
+        border-radius: var(--radius-btn);
+        background: rgba(255, 252, 249, 0.88);
+        border: 1px solid var(--border-strong);
+        color: var(--ink-primary);
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+      }
+
+      .btn-secondary:hover {
+        background: var(--surface-paper);
+        border-color: var(--accent-wine);
+      }
+
+      .btn-ghost-sm {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 8px 14px;
+        border-radius: var(--radius-btn);
+        color: var(--ink-secondary);
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        transition: color 180ms ease, background-color 180ms ease;
+      }
+
+      .btn-ghost-sm:hover {
+        color: var(--accent-wine);
+        background: rgba(140, 59, 74, 0.06);
+      }
+
+      /* ================= SCREEN 2: STORY, CHILDHOOD & MESSAGE ================= */
+      .screen-story {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        max-width: 1080px;
+        padding-top: 48px;
+      }
+
+      @media (min-width: 960px) {
+        .screen-story {
+          display: none;
+          padding-top: 0;
+        }
+        .screen-story.is-active {
+          display: grid;
+          grid-template-columns: 420px minmax(0, 1fr);
+          align-items: stretch;
+          gap: 34px;
+        }
+      }
+
+      .story-media-column {
+        width: min(100%, 420px);
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      @media (min-width: 960px) {
+        .story-media-column {
+          width: 100%;
+        }
+      }
+
+      .story-photo-card {
+        margin: 0;
+        width: 100%;
+        padding: 13px;
+        background: var(--surface-paper);
+        border-radius: var(--radius-card);
+        border: 1px solid var(--border-hairline);
+        box-shadow: var(--shadow-soft);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .story-photo-box {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 14px;
+        overflow: hidden;
+        background: linear-gradient(135deg, #efe1da 0%, #e4cbc2 100%);
+      }
+
+      .story-photo-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 4px 2px;
+        font-size: 13px;
+        color: var(--ink-secondary);
+      }
+
+      .story-photo-label {
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 1.15rem;
+        color: var(--ink-primary);
+      }
+
+      /* Two Childhood Photos Grid ("Aku Kecil" & "Kamu Kecil") */
+      .childhood-pair-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        width: 100%;
+      }
+
+      .childhood-polaroid {
+        margin: 0;
+        padding: 9px 9px 13px;
+        background: var(--surface-paper);
+        border-radius: 14px;
+        border: 1px solid var(--border-hairline);
+        box-shadow: 0 14px 30px -14px rgba(51, 30, 34, 0.16);
+        transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .childhood-polaroid-left {
+        transform: rotate(-1.6deg);
+      }
+
+      .childhood-polaroid-right {
+        transform: rotate(1.6deg);
+      }
+
+      .childhood-polaroid:hover {
+        transform: rotate(0deg) translateY(-2px);
+      }
+
+      .childhood-photo-box {
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        border-radius: 9px;
+        overflow: hidden;
+        background: linear-gradient(135deg, #efe1da 0%, #e4cbc2 100%);
+      }
+
+      .childhood-caption {
+        margin-top: 8px;
+        text-align: center;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 1rem;
+        color: var(--ink-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Glassmorphism Letter Card */
+      .letter-glass-card {
+        width: min(100%, 600px);
+        background: var(--surface-glass);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        box-shadow: var(--shadow-soft);
+        border-radius: var(--radius-card);
+        padding: clamp(22px, 3.5vw, 34px);
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      @media (min-width: 960px) {
+        .letter-glass-card {
+          width: 100%;
+          max-width: none;
+          min-height: 490px;
+        }
+      }
+
+      .letter-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .letter-heading {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: clamp(1.5rem, 2.5vw, 2rem);
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      /* Lenis Scroll Wrapper inside Letter Card */
+      .story-scroll-wrapper {
+        position: relative;
+        flex: 1;
+        height: clamp(210px, 34dvh, 340px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-right: 10px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(140, 59, 74, 0.25) transparent;
+      }
+
+      .story-scroll-wrapper::-webkit-scrollbar {
+        width: 5px;
+      }
+      .story-scroll-wrapper::-webkit-scrollbar-thumb {
+        background: rgba(140, 59, 74, 0.25);
+        border-radius: 99px;
+      }
+
+      .story-message-body {
+        font-size: clamp(15px, 1.5vw, 16px);
+        line-height: 1.78;
+        color: var(--ink-primary);
+        word-break: break-word;
+      }
+
+      #story-typed-text {
+        white-space: pre-wrap;
+      }
+
+      .typewriter-cursor {
+        display: inline-block;
+        width: 2px;
+        height: 1.1em;
+        margin-left: 2px;
+        vertical-align: -0.15em;
+        background-color: var(--accent-wine);
+        animation: cursorBlink 0.85s steps(2, start) infinite;
+      }
+
+      .typewriter-cursor.is-done {
+        display: none;
+      }
+
+      @keyframes cursorBlink {
+        0%,
+        49% {
+          opacity: 1;
+        }
+        50%,
+        100% {
+          opacity: 0;
+        }
+      }
+
+      .letter-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border-hairline);
+        min-height: 54px;
+      }
+
+      .next-btn-wrap {
+        margin-left: auto;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(10px);
+      }
+
+      .next-btn-wrap.is-ready {
+        visibility: visible;
+      }
+
+      /* ================= SCREEN 3: 3-STAGE SEQUENTIAL GIFT REVEAL ================= */
+      .screen-gift {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        max-width: 820px;
+        padding-top: 44px;
+      }
+
+      /* Clean unboxed progress line (Zero-Pill discipline) */
+      .gift-progress-trail {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 14px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .gift-progress-step.is-current {
+        color: var(--accent-wine);
+        font-weight: 600;
+      }
+
+      .gift-progress-step.is-completed {
+        color: var(--ink-secondary);
+      }
+
+      .gift-closed-stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        width: 100%;
+      }
+
+      .gift-label-kicker {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        color: var(--accent-wine);
+      }
+
+      .gift-stage-title {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: clamp(1.85rem, 4vw, 2.75rem);
+        font-weight: 600;
+        color: var(--ink-primary);
+        text-wrap: balance;
+      }
+
+      .gift-instruction {
+        margin: 0;
+        font-size: 15px;
+        color: var(--ink-secondary);
+      }
+
+      .gift-box-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: clamp(200px, 46vw, 250px);
+        height: clamp(200px, 46vw, 250px);
+        border-radius: 32px;
+        background: radial-gradient(circle at 50% 55%, rgba(255, 252, 249, 0.85) 0%, rgba(255, 252, 249, 0) 70%);
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+
+      .gift-svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        filter: drop-shadow(0 22px 28px rgba(51, 30, 34, 0.16));
+      }
+
+      .gift-tap-counter {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        color: var(--accent-wine);
+        font-variant-numeric: tabular-nums;
+        min-height: 20px;
+      }
+
+      /* Revealed Gift View */
+      .gift-revealed-stage {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        width: 100%;
+      }
+
+      .gift-revealed-stage.is-visible {
+        display: flex;
+      }
+
+      .gift-reveal-card {
+        width: min(100%, 560px);
+        background: var(--surface-paper);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-card);
+        padding: clamp(14px, 3vw, 22px);
+        box-shadow: var(--shadow-polaroid);
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .gift-photo-box {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 14px;
+        overflow: hidden;
+        background: linear-gradient(135deg, #efe1da 0%, #e4cbc2 100%);
+      }
+
+      .gift-reveal-copy {
+        padding: 4px 8px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        text-align: center;
+      }
+
+      .gift-reveal-label {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.09em;
+        color: var(--accent-wine);
+      }
+
+      .gift-reveal-title {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+        font-weight: 600;
+        color: var(--ink-primary);
+        text-wrap: balance;
+      }
+
+      .gift-reveal-message {
+        margin: 0;
+        font-size: clamp(15px, 1.5vw, 16px);
+        line-height: 1.65;
+        color: var(--ink-secondary);
+        text-wrap: balance;
+      }
+
+      /* Hampers Sophia Contents List (Custom SVGs, no emojis) */
+      .hamper-contents-box {
+        margin-top: 8px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border-hairline);
+        text-align: left;
+      }
+
+      .hamper-contents-heading {
+        margin: 0 0 10px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink-primary);
+        text-align: center;
+      }
+
+      .hamper-items-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      @media (min-width: 540px) {
+        .hamper-items-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+        }
+      }
+
+      .hamper-item-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--bg-ivory);
+        border: 1px solid var(--border-hairline);
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--ink-primary);
+      }
+
+      @media (min-width: 540px) {
+        .hamper-item-row {
+          flex-direction: column;
+          justify-content: center;
+          text-align: center;
+          padding: 12px 10px;
+          gap: 7px;
+        }
+      }
+
+      .hamper-item-icon {
+        width: 24px;
+        height: 24px;
+        color: var(--accent-wine);
+        flex-shrink: 0;
+      }
+
+      .gift-closing-note {
+        margin: 10px 0 0;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 1.1rem;
+        line-height: 1.5;
+        color: var(--ink-secondary);
+        text-align: center;
+      }
+
+      .gift-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+
+      /* ================= MODALS: PIN & ADMIN PANEL ================= */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(34, 18, 22, 0.6);
+      }
+
+      .modal-backdrop.is-open {
+        display: flex;
+      }
+
+      .pin-dialog {
+        width: min(100%, 380px);
+        background: var(--surface-paper);
+        border-radius: var(--radius-card);
+        border: 1px solid var(--border-hairline);
+        box-shadow: 0 28px 60px -15px rgba(25, 12, 15, 0.35);
+        padding: 28px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .pin-dialog-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .pin-dialog-title {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: 1.65rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      .icon-close-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        color: var(--ink-secondary);
+        transition: background-color 160ms ease, color 160ms ease;
+      }
+
+      .icon-close-btn:hover {
+        background: rgba(140, 59, 74, 0.08);
+        color: var(--ink-primary);
+      }
+
+      .pin-desc {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--ink-secondary);
+      }
+
+      .field-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .field-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      .field-hint {
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      .text-input,
+      .text-area {
+        width: 100%;
+        padding: 11px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--border-strong);
+        background: #ffffff;
+        color: var(--ink-primary);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        transition: border-color 160ms ease, box-shadow 160ms ease;
+      }
+
+      .text-input:focus,
+      .text-area:focus {
+        outline: none;
+        border-color: var(--accent-wine);
+        box-shadow: 0 0 0 3px rgba(140, 59, 74, 0.14);
+      }
+
+      .text-area {
+        min-height: 120px;
+        resize: vertical;
+        line-height: 1.55;
+      }
+
+      .form-error {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 500;
+        color: #b42318;
+        min-height: 18px;
+      }
+
+      /* Full Admin Dashboard Sheet */
+      .admin-dialog {
+        width: min(100%, 960px);
+        max-height: 92dvh;
+        background: var(--surface-paper);
+        border-radius: var(--radius-card);
+        border: 1px solid var(--border-hairline);
+        box-shadow: 0 32px 80px -20px rgba(25, 12, 15, 0.42);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .admin-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 24px;
+        border-bottom: 1px solid var(--border-hairline);
+        background: #fffaf6;
+      }
+
+      .admin-title {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: 1.6rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      .admin-body {
+        padding: 24px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+      }
+
+      .admin-section {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding-bottom: 22px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .admin-section:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .admin-section-title {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: 1.3rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      .admin-grid-3 {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      .admin-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      @media (min-width: 720px) {
+        .admin-grid-3 {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .admin-grid-2 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .media-upload-slot {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px;
+        border-radius: 14px;
+        background: #ffffff;
+        border: 1px solid var(--border-hairline);
+      }
+
+      .media-preview-wrap {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        overflow: hidden;
+        background: linear-gradient(160deg, var(--bg-ivory) 0%, var(--bg-blush) 55%, var(--bg-sand) 100%);
+      }
+
+      .media-preview-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .file-input-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .upload-btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .btn-file-label {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 8px 14px;
+        border-radius: 10px;
+        background: var(--bg-blush);
+        color: var(--ink-primary);
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color 160ms ease;
+      }
+
+      .btn-file-label:hover {
+        background: var(--bg-sand);
+      }
+
+      .audio-admin-box {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+        border-radius: 14px;
+        background: #ffffff;
+        border: 1px solid var(--border-hairline);
+      }
+
+      .audio-admin-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .audio-preview-player {
+        width: 100%;
+        height: 38px;
+      }
+
+      .range-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .range-row input[type='range'] {
+        flex: 1;
+        accent-color: var(--accent-wine);
+      }
+
+      .admin-gift-card {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+        border-radius: 14px;
+        background: #ffffff;
+        border: 1px solid var(--border-hairline);
+      }
+
+      .admin-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 24px;
+        border-top: 1px solid var(--border-hairline);
+        background: #fffaf6;
+      }
+
+      .admin-footer-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .admin-status-msg {
+        font-size: 13px;
+        font-weight: 500;
+        color: #166534;
+        min-height: 18px;
+      }
+
+      .admin-status-msg.is-error {
+        color: #b42318;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body data-screen="welcome">
+    <div id="ambient-backdrop" class="ambient-backdrop" aria-hidden="true"></div>
+    <div class="ambient-grain" aria-hidden="true"></div>
+    <canvas id="celebration-canvas" aria-hidden="true"></canvas>
+
+    <!-- Floating Audio Control (Visible after Start clicked) -->
+    <button
+      id="audio-toggle-btn"
+      class="audio-fab"
+      type="button"
+      aria-label="Matikan atau nyalakan musik latar"
+      aria-pressed="false"
+    >
+      <svg
+        id="audio-icon-playing"
+        class="audio-wave-svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <line class="wave-bar wave-bar-1" x1="4" y1="9" x2="4" y2="15" />
+        <line class="wave-bar wave-bar-2" x1="9" y1="5" x2="9" y2="19" />
+        <line class="wave-bar wave-bar-3" x1="14" y1="7" x2="14" y2="17" />
+        <line class="wave-bar wave-bar-4" x1="19" y1="10" x2="19" y2="14" />
+      </svg>
+      <svg
+        id="audio-icon-muted"
+        class="audio-wave-svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        style="display: none"
+        aria-hidden="true"
+      >
+        <line x1="4" y1="10" x2="4" y2="14" />
+        <line x1="9" y1="8" x2="9" y2="16" />
+        <line x1="14" y1="10" x2="14" y2="14" />
+        <line x1="3" y1="3" x2="21" y2="21" />
+      </svg>
+      <span id="audio-toggle-label">Musik Aktif</span>
+    </button>
+
+    <!-- Invisible 5-tap Admin Hotspot (Top-Right Corner) -->
+    <button
+      id="admin-hotspot"
+      type="button"
+      tabindex="-1"
+      aria-label="Area pojok kanan atas"
+    ></button>
+
+    <main class="app-stage">
+      <!-- ==================== LAYAR 1: PEMBUKA ==================== -->
+      <section id="screen-welcome" class="screen screen-welcome is-active" aria-labelledby="welcome-title">
+        <div class="welcome-header">
+          <button
+            id="welcome-crest-trigger"
+            class="welcome-crest-btn"
+            type="button"
+            aria-label="Ornamen pembuka cerita"
+          >
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <circle cx="18" cy="18" r="16.5" stroke="currentColor" stroke-opacity="0.28" />
+              <path
+                d="M18 24.5C18 24.5 10.5 19.8 10.5 14.7C10.5 12.4 12.3 10.6 14.5 10.6C16.1 10.6 17.4 11.5 18 12.7C18.6 11.5 19.9 10.6 21.5 10.6C23.7 10.6 25.5 12.4 25.5 14.7C25.5 19.8 18 24.5 18 24.5Z"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <span id="welcome-kicker" class="welcome-kicker">Untukmu, di Hari Spesial Ini</span>
+          <h1 id="welcome-title" class="welcome-title">Sebuah Cerita Kecil untuk Kita</h1>
+        </div>
+
+        <figure class="polaroid-frame" id="welcome-polaroid">
+          <div class="polaroid-media">
+            <img
+              id="welcome-photo"
+              src="/src/assets/images/welcome_couple_portrait_1797381255397.jpg"
+              alt="Foto kenangan pembuka berdua"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+          <figcaption id="welcome-caption" class="polaroid-caption">Langkah yang selalu ingin kuulang bersamamu</figcaption>
+        </figure>
+
+        <div class="start-cta-wrap">
+          <span id="start-glow-halo" class="start-glow-halo" aria-hidden="true"></span>
+          <button id="start-btn" class="btn-primary" type="button">
+            <span id="start-btn-text">Start</span>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14" />
+              <path d="m13 6 6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== LAYAR 2: KENANGAN, FOTO KECIL & PESAN ==================== -->
+      <section id="screen-story" class="screen screen-story" aria-labelledby="story-title">
+        <div class="story-media-column" id="story-media-column">
+          <figure class="story-photo-card" id="story-photo-card">
+            <div class="story-photo-box">
+              <img
+                id="story-photo"
+                src="/src/assets/images/memory_couple_moment_1797381255318.jpg"
+                alt="Foto kenangan berdua"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+            <figcaption class="story-photo-meta">
+              <span id="story-photo-label" class="story-photo-label">Kenangan Favoritku</span>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="var(--accent-wine)"
+                stroke-width="1.6"
+                aria-hidden="true"
+              >
+                <path d="M12 20.5s-7-4.4-7-9.8A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.7c0 5.4-7 9.8-7 9.8Z" />
+              </svg>
+            </figcaption>
+          </figure>
+
+          <!-- 2 Foto Masa Kecil: Aku Kecil & Dia Kecil -->
+          <div class="childhood-pair-grid" id="childhood-pair-grid">
+            <figure class="childhood-polaroid childhood-polaroid-left">
+              <div class="childhood-photo-box">
+                <img
+                  id="childhood-me-photo"
+                  src="/src/assets/images/childhood_boy_vintage_1797383204812.jpg"
+                  alt="Foto masa kecilku"
+                  referrerpolicy="no-referrer"
+                />
+              </div>
+              <figcaption id="childhood-me-label" class="childhood-caption">Aku Kecil</figcaption>
+            </figure>
+
+            <figure class="childhood-polaroid childhood-polaroid-right">
+              <div class="childhood-photo-box">
+                <img
+                  id="childhood-partner-photo"
+                  src="/src/assets/images/childhood_girl_vintage_1797383204868.jpg"
+                  alt="Foto masa kecilmu"
+                  referrerpolicy="no-referrer"
+                />
+              </div>
+              <figcaption id="childhood-partner-label" class="childhood-caption">Kamu Kecil</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="letter-glass-card" id="letter-glass-card">
+          <div class="letter-header">
+            <h2 id="story-title" class="letter-heading">Catatan dari Hati</h2>
+            <button id="skip-typewriter-btn" class="btn-ghost-sm" type="button">
+              Lewati Animasi
+            </button>
+          </div>
+
+          <div id="story-scroll-wrapper" class="story-scroll-wrapper" tabindex="0" aria-label="Area teks pesan">
+            <div id="story-scroll-content">
+              <div class="story-message-body"><span id="story-typed-text"></span><span id="typewriter-cursor" class="typewriter-cursor" aria-hidden="true"></span></div>
+            </div>
+          </div>
+
+          <div class="letter-footer">
+            <div id="next-btn-wrap" class="next-btn-wrap">
+              <button id="next-btn" class="btn-primary" type="button">
+                <span id="next-btn-text">Selanjutnya</span>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m13 6 6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== LAYAR 3: KEJUTAN 3 HADIAH BERURUTAN ==================== -->
+      <section id="screen-gift" class="screen screen-gift" aria-labelledby="gift-stage-title">
+        <div class="gift-progress-trail" id="gift-progress-trail" aria-label="Urutan hadiah">
+          <span class="gift-progress-step is-current" data-step="0">Gift #1</span>
+          <span aria-hidden="true">&middot;</span>
+          <span class="gift-progress-step" data-step="1">Gift #2</span>
+          <span aria-hidden="true">&middot;</span>
+          <span class="gift-progress-step" data-step="2">Gift #3</span>
+        </div>
+
+        <!-- State A: Kotak Kado Sebelum Dibuka -->
+        <div id="gift-closed-stage" class="gift-closed-stage">
+          <span id="gift-closed-label" class="gift-label-kicker">Gift #1</span>
+          <h2 id="gift-stage-title" class="gift-stage-title">Kejutan Pertama Untukmu</h2>
+          <p id="gift-instruction" class="gift-instruction">Tap kotak kado untuk membuka Gift #1</p>
+
+          <button
+            id="gift-box-btn"
+            class="gift-box-btn"
+            type="button"
+            aria-label="Buka kotak kado kejutan"
+          >
+            <svg
+              id="gift-svg"
+              class="gift-svg"
+              viewBox="0 0 240 240"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <!-- Ground shadow -->
+              <ellipse id="gift-shadow" cx="120" cy="206" rx="74" ry="14" fill="#331E22" fill-opacity="0.14" />
+
+              <!-- Box Body -->
+              <g id="gift-base">
+                <path d="M46 106 L120 128 L120 202 L46 178 Z" fill="#8C3B4A" />
+                <path d="M120 128 L194 106 L194 178 L120 202 Z" fill="#6F2B38" />
+                <path d="M77 115 L91 119 L91 193 L77 188 Z" fill="#DFBA86" />
+                <path d="M149 119 L163 115 L163 188 L149 193 Z" fill="#C49A62" />
+                <path d="M52 106 L120 86 L188 106 L120 128 Z" fill="#521D27" />
+              </g>
+
+              <!-- Box Lid + Bow -->
+              <g id="gift-lid">
+                <path d="M36 92 L120 66 L204 92 L120 118 Z" fill="#A64D5D" />
+                <path d="M36 92 L120 118 L120 135 L36 108 Z" fill="#994050" />
+                <path d="M120 118 L204 92 L204 108 L120 135 Z" fill="#7C313F" />
+                <path d="M73 80.5 L157 106.5 L170 102.5 L86 76.5 Z" fill="#E5CBA3" />
+                <path d="M154 76.5 L70 102.5 L83 106.5 L167 80.5 Z" fill="#D5B17E" />
+                <path d="M72 103 L86 107.5 L86 124.5 L72 119.8 Z" fill="#DFBA86" />
+                <path d="M154 107.5 L168 103 L168 119.8 L154 124.5 Z" fill="#C49A62" />
+                <path
+                  d="M120 88 C102 64 74 66 78 81 C81 92 104 91 120 88 Z"
+                  fill="#E5CBA3"
+                  stroke="#C49A62"
+                  stroke-width="1.5"
+                />
+                <path
+                  d="M120 88 C138 64 166 66 162 81 C159 92 136 91 120 88 Z"
+                  fill="#DFBA86"
+                  stroke="#B58A52"
+                  stroke-width="1.5"
+                />
+                <circle cx="120" cy="87" r="8.5" fill="#F0DAB8" stroke="#B58A52" stroke-width="1.5" />
+              </g>
+            </svg>
+          </button>
+
+          <div id="gift-tap-counter" class="gift-tap-counter"></div>
+        </div>
+
+        <!-- State B: Foto & Pesan Hadiah Terbuka -->
+        <div id="gift-revealed-stage" class="gift-revealed-stage">
+          <div class="gift-reveal-card" id="gift-reveal-card">
+            <div class="gift-photo-box">
+              <img
+                id="gift-photo"
+                src=""
+                alt="Foto hadiah spesial"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+
+            <div class="gift-reveal-copy">
+              <span id="gift-reveal-label" class="gift-reveal-label">Gift #1</span>
+              <h2 id="gift-reveal-title" class="gift-reveal-title">Heating Pad Portable</h2>
+              <p id="gift-reveal-message" class="gift-reveal-message"></p>
+
+              <!-- Daftar Isi Hampers Sophia (Hanya muncul saat Gift #3 terbuka) -->
+              <div id="hamper-contents-box" class="hamper-contents-box" style="display: none">
+                <p class="hamper-contents-heading">Isi di Dalam Box Spesial Sophia:</p>
+                <ul id="hamper-items-list" class="hamper-items-grid"></ul>
+                <p id="gift-closing-note" class="gift-closing-note"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="gift-actions">
+            <button id="next-gift-btn" class="btn-primary" type="button" style="display: none">
+              <span id="next-gift-btn-text">Lanjut ke Gift #2</span>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
+            </button>
+
+            <button id="replay-story-btn" class="btn-secondary" type="button" style="display: none">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              <span>Ulangi dari Awal</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== MODAL INPUT PIN ADMIN ==================== -->
+    <div
+      id="pin-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pin-dialog-title"
+      data-modal="pin"
+    >
+      <form id="pin-form" class="pin-dialog" novalidate>
+        <div class="pin-dialog-header">
+          <h2 id="pin-dialog-title" class="pin-dialog-title">Mode Admin</h2>
+          <button
+            id="pin-close-btn"
+            class="icon-close-btn"
+            type="button"
+            aria-label="Tutup dialog PIN"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <p class="pin-desc">Masukkan PIN untuk mengubah foto, latar belakang, musik latar, dan 3 hadiah kejutan.</p>
+
+        <div class="field-group">
+          <label class="field-label" for="pin-input">PIN Akses</label>
+          <input
+            id="pin-input"
+            class="text-input"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="Masukkan PIN"
+            required
+          />
+          <p id="pin-error" class="form-error" role="alert"></p>
+        </div>
+
+        <button class="btn-primary" type="submit" style="width: 100%">Masuk Panel Admin</button>
+      </form>
+    </div>
+
+    <!-- ==================== PANEL ADMIN TERSEMBUNYI ==================== -->
+    <div
+      id="admin-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-modal-title"
+      data-modal="admin"
+    >
+      <div class="admin-dialog">
+        <div class="admin-topbar">
+          <div>
+            <h2 id="admin-modal-title" class="admin-title">Pengaturan Konten Cerita &amp; Hadiah</h2>
+          </div>
+          <button id="admin-exit-top-btn" class="btn-secondary" type="button">
+            Keluar Mode Admin
+          </button>
+        </div>
+
+        <div class="admin-body">
+          <!-- 1. Latar Belakang Web (Background File) -->
+          <section class="admin-section" aria-labelledby="admin-sec-bg">
+            <h3 id="admin-sec-bg" class="admin-section-title">1. Latar Belakang Website (File Gambar)</h3>
+            <div class="media-upload-slot">
+              <div class="admin-grid-2" style="align-items: center">
+                <div class="media-preview-wrap" id="preview-bg-wrap">
+                  <img id="preview-bg-image" src="" alt="Preview Latar Belakang Website" style="display: none" />
+                </div>
+                <div class="field-group">
+                  <span class="field-label" id="admin-bg-status">Menggunakan gradasi warna romantis bawaan</span>
+                  <span class="field-hint">Pilih foto/gambar dari perangkat sebagai latar belakang halaman (otomatis diberi lapisan lembut agar teks tetap terbaca).</span>
+                  <div class="upload-btn-row" style="margin-top: 6px">
+                    <label class="btn-file-label" for="input-bg-image">Pilih File Background</label>
+                    <input
+                      id="input-bg-image"
+                      class="file-input-hidden"
+                      type="file"
+                      accept="image/*"
+                    />
+                    <button id="clear-bg-image" class="btn-ghost-sm" type="button">
+                      Gradasi Default
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. Upload Foto Utama & Masa Kecil -->
+          <section class="admin-section" aria-labelledby="admin-sec-photos">
+            <h3 id="admin-sec-photos" class="admin-section-title">2. Foto Utama, Kenangan &amp; Masa Kecil</h3>
+            <div class="admin-grid-2">
+              <!-- Foto Layar 1 -->
+              <div class="media-upload-slot">
+                <span class="field-label">Foto Layar 1 (Utama)</span>
+                <div class="media-preview-wrap">
+                  <img id="preview-photo-welcome" src="" alt="Preview Foto Layar 1" />
+                </div>
+                <div class="upload-btn-row">
+                  <label class="btn-file-label" for="input-photo-welcome">Pilih Foto</label>
+                  <input id="input-photo-welcome" class="file-input-hidden" type="file" accept="image/*" />
+                  <button id="clear-photo-welcome" class="btn-ghost-sm" type="button">Default</button>
+                </div>
+              </div>
+
+              <!-- Foto Layar 2 (Fotbar) -->
+              <div class="media-upload-slot">
+                <span class="field-label">Foto Layar 2 (Foto Bersama)</span>
+                <div class="media-preview-wrap">
+                  <img id="preview-photo-story" src="" alt="Preview Foto Layar 2" />
+                </div>
+                <div class="upload-btn-row">
+                  <label class="btn-file-label" for="input-photo-story">Pilih Foto</label>
+                  <input id="input-photo-story" class="file-input-hidden" type="file" accept="image/*" />
+                  <button id="clear-photo-story" class="btn-ghost-sm" type="button">Default</button>
+                </div>
+              </div>
+
+              <!-- Foto Aku Kecil -->
+              <div class="media-upload-slot">
+                <span class="field-label">Foto Layar 2: Aku Kecil</span>
+                <div class="media-preview-wrap">
+                  <img id="preview-photo-childhood-me" src="" alt="Preview Foto Aku Kecil" />
+                </div>
+                <input id="edit-childhood-me-label" class="text-input" type="text" placeholder="Keterangan (mis. Aku Kecil)" />
+                <div class="upload-btn-row">
+                  <label class="btn-file-label" for="input-photo-childhood-me">Pilih Foto</label>
+                  <input id="input-photo-childhood-me" class="file-input-hidden" type="file" accept="image/*" />
+                  <button id="clear-photo-childhood-me" class="btn-ghost-sm" type="button">Default</button>
+                </div>
+              </div>
+
+              <!-- Foto Dia Kecil -->
+              <div class="media-upload-slot">
+                <span class="field-label">Foto Layar 2: Dia Kecil</span>
+                <div class="media-preview-wrap">
+                  <img id="preview-photo-childhood-partner" src="" alt="Preview Foto Dia Kecil" />
+                </div>
+                <input id="edit-childhood-partner-label" class="text-input" type="text" placeholder="Keterangan (mis. Kamu Kecil)" />
+                <div class="upload-btn-row">
+                  <label class="btn-file-label" for="input-photo-childhood-partner">Pilih Foto</label>
+                  <input id="input-photo-childhood-partner" class="file-input-hidden" type="file" accept="image/*" />
+                  <button id="clear-photo-childhood-partner" class="btn-ghost-sm" type="button">Default</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Upload Audio BGM -->
+          <section class="admin-section" aria-labelledby="admin-sec-audio">
+            <h3 id="admin-sec-audio" class="admin-section-title">3. Musik Latar (BGM)</h3>
+            <div class="audio-admin-box">
+              <div class="audio-admin-row">
+                <div>
+                  <div class="field-label" id="admin-audio-status">Menggunakan melodi bawaan lembut</div>
+                  <div class="field-hint">Pilih file MP3/M4A/WAV lokal dari perangkat Anda.</div>
+                </div>
+                <div class="upload-btn-row">
+                  <label class="btn-file-label" for="input-bgm-audio">Upload Audio</label>
+                  <input id="input-bgm-audio" class="file-input-hidden" type="file" accept="audio/*" />
+                  <button id="clear-bgm-audio" class="btn-ghost-sm" type="button">Gunakan Bawaan</button>
+                </div>
+              </div>
+              <audio id="admin-audio-preview" class="audio-preview-player" controls style="display: none"></audio>
+            </div>
+          </section>
+
+          <!-- 4. Pengaturan 3 Hadiah (Gift #1, Gift #2, Gift #3) -->
+          <section class="admin-section" aria-labelledby="admin-sec-gifts">
+            <h3 id="admin-sec-gifts" class="admin-section-title">4. Alur 3 Hadiah Berurutan (Layar 3)</h3>
+            <div class="admin-grid-3">
+              <!-- Gift 1 -->
+              <div class="admin-gift-card">
+                <span class="field-label">Gift #1</span>
+                <div class="media-preview-wrap">
+                  <img id="preview-gift-0" src="" alt="Preview Gift 1" />
+                </div>
+                <div class="upload-btn-row">
+                  <label class="btn-file-label" for="input-gift-0">Pilih Foto</label>
+                  <input id="input-gift-0" class="file-input-hidden" type="file" accept="image/*" />
+                  <button id="clear-gift-0" class="btn-ghost-sm" type="button">Default</button>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-0-title">Judul Gift #1</label>
+                  <input id="edit-gift-0-title" class="text-input" type="text" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-0-msg">Pesan Gift #1</label>
+                  <textarea id="edit-gift-0-msg" class="text-area" style="min-height: 82px"></textarea>
+                </div>
+              </div>
+
+              <!-- Gift 2 -->
+              <div class="admin-gift-card">
+                <span class="field-label">Gift #2</span>
+                <div class="media-preview-wrap">
+                  <img id="preview-gift-1" src="" alt="Preview Gift 2" />
+                </div>
+                <div class="upload-btn-row">
+                  <label class="btn-file-label" for="input-gift-1">Pilih Foto</label>
+                  <input id="input-gift-1" class="file-input-hidden" type="file" accept="image/*" />
+                  <button id="clear-gift-1" class="btn-ghost-sm" type="button">Default</button>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-1-title">Judul Gift #2</label>
+                  <input id="edit-gift-1-title" class="text-input" type="text" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-1-msg">Pesan Gift #2</label>
+                  <textarea id="edit-gift-1-msg" class="text-area" style="min-height: 82px"></textarea>
+                </div>
+              </div>
+
+              <!-- Gift 3 -->
+              <div class="admin-gift-card">
+                <span class="field-label">Gift #3 (Grand Finale)</span>
+                <div class="media-preview-wrap">
+                  <img id="preview-gift-2" src="" alt="Preview Gift 3" />
+                </div>
+                <div class="upload-btn-row">
+                  <label class="btn-file-label" for="input-gift-2">Pilih Foto</label>
+                  <input id="input-gift-2" class="file-input-hidden" type="file" accept="image/*" />
+                  <button id="clear-gift-2" class="btn-ghost-sm" type="button">Default</button>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-2-title">Judul Gift #3</label>
+                  <input id="edit-gift-2-title" class="text-input" type="text" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-2-msg">Pesan Utama Gift #3</label>
+                  <textarea id="edit-gift-2-msg" class="text-area" style="min-height: 70px"></textarea>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-2-items">Isi Box (pisahkan koma)</label>
+                  <input id="edit-gift-2-items" class="text-input" type="text" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="edit-gift-2-closing">Kalimat Penutup Hangat</label>
+                  <input id="edit-gift-2-closing" class="text-input" type="text" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5. Teks Cerita & Pengaturan Lain -->
+          <section class="admin-section" aria-labelledby="admin-sec-texts">
+            <h3 id="admin-sec-texts" class="admin-section-title">5. Teks Layar 1, Layar 2 &amp; Keamanan</h3>
+            <div class="admin-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="edit-welcome-kicker">Subjudul Atas (Layar 1)</label>
+                <input id="edit-welcome-kicker" class="text-input" type="text" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="edit-welcome-title">Judul Pembuka (Layar 1)</label>
+                <input id="edit-welcome-title" class="text-input" type="text" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="edit-welcome-caption">Keterangan Polaroid (Layar 1)</label>
+                <input id="edit-welcome-caption" class="text-input" type="text" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="edit-start-btn-text">Teks Tombol Mulai</label>
+                <input id="edit-start-btn-text" class="text-input" type="text" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="edit-story-title">Judul Kartu Pesan (Layar 2)</label>
+                <input id="edit-story-title" class="text-input" type="text" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="edit-next-btn-text">Teks Tombol Selanjutnya</label>
+                <input id="edit-next-btn-text" class="text-input" type="text" />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="edit-story-message">Isi Pesan Panjang (Layar 2)</label>
+              <textarea id="edit-story-message" class="text-area"></textarea>
+            </div>
+
+            <div class="admin-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="edit-type-speed">
+                  Kecepatan Mesin Tik (<span id="type-speed-label">36 ms/huruf · Nyaman</span>)
+                </label>
+                <div class="range-row">
+                  <span class="field-hint">Cepat</span>
+                  <input id="edit-type-speed" type="range" min="15" max="90" step="3" value="36" />
+                  <span class="field-hint">Lambat</span>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="edit-admin-pin">PIN Mode Admin (Default: 1234)</label>
+                <input
+                  id="edit-admin-pin"
+                  class="text-input"
+                  type="text"
+                  inputmode="numeric"
+                  minlength="4"
+                  maxlength="12"
+                />
+              </div>
+            </div>
+          </section>
+
+          <!-- 6. Ekspor / Impor JSON -->
+          <section class="admin-section" aria-labelledby="admin-sec-json">
+            <h3 id="admin-sec-json" class="admin-section-title">6. Cadangkan &amp; Pulihkan (JSON)</h3>
+            <div class="upload-btn-row">
+              <button id="export-json-btn" class="btn-secondary" type="button">Ekspor Konfigurasi JSON</button>
+              <label class="btn-secondary" for="import-json-input" style="cursor: pointer">Impor Konfigurasi JSON</label>
+              <input
+                id="import-json-input"
+                class="file-input-hidden"
+                type="file"
+                accept="application/json,.json"
+              />
+            </div>
+          </section>
+        </div>
+
+        <div class="admin-footer">
+          <div class="admin-footer-group">
+            <button id="reset-default-btn" class="btn-secondary" type="button">Reset ke Default</button>
+            <span id="admin-status-msg" class="admin-status-msg" role="status"></span>
+          </div>
+
+          <div class="admin-footer-group">
+            <button id="admin-exit-bottom-btn" class="btn-ghost-sm" type="button">Keluar Mode Admin</button>
+            <button id="save-admin-btn" class="btn-primary" type="button">Simpan Perubahan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =========================================================================
+        // 1. KONFIGURASI 3 HADIAH YANG MUDAH DIEDIT (GIFTS_DATA)
+        //    Anda bisa mengubah judul, pesan, foto, maupun daftar isi hampers
+        //    langsung di objek ini atau lewat Panel Admin tersembunyi.
+        // =========================================================================
+        const GIFTS_DATA = [
+          {
+            id: 'gift-1',
+            label: 'Gift #1',
+            stageTitle: 'Kejutan Pertama Untukmu',
+            instruction: 'Tap kotak kado untuk membuka Gift #1',
+            tapsRequired: 1,
+            title: 'Heating Pad Portable',
+            message:
+              'Biar kalau lagi nggak nyaman atau nyeri pas datang bulan, ada yang bantu nenangin dan ngangetin kamu.',
+            image: '/src/assets/images/gift_heating_pad_1797383204326.jpg',
+            nextButtonText: 'Lanjut ke Gift #2',
+            isGrandFinale: false,
+            items: [],
+            closingNote: '',
+          },
+          {
+            id: 'gift-2',
+            label: 'Gift #2',
+            stageTitle: 'Kejutan Kedua Untukmu',
+            instruction: 'Tap kotak kado untuk membuka Gift #2',
+            tapsRequired: 1,
+            title: 'Gelang Spesial',
+            message: 'Simbol kecil yang spesial buat nemenin kamu ke mana aja.',
+            image: '/src/assets/images/gift_special_bracelet_1797383205453.jpg',
+            nextButtonText: 'Lanjut ke Gift #3',
+            isGrandFinale: false,
+            items: [],
+            closingNote: '',
+          },
+          {
+            id: 'gift-3',
+            label: 'Gift #3',
+            stageTitle: 'Kejutan Terakhir: Kotak Spesial',
+            instruction: 'Tap 3 kali untuk membuka kejutan terakhir',
+            tapsRequired: 3,
+            title: 'Hampers Sophia',
+            message:
+              'Hadiah penutup yang dirangkai khusus buat kamu—coba lihat isinya satu per satu ya.',
+            image: '/src/assets/images/gift_hampers_sophia_1797383206551.jpg',
+            nextButtonText: '',
+            isGrandFinale: true,
+            items: ['Boneka Kecil', 'Tumbler', 'Dompet'],
+            closingNote:
+              'Ini adalah hadiah terakhir di dalam box spesial Sophia—semoga setiap hal kecil di dalamnya selalu bikin kamu tersenyum.',
+          },
+        ];
+
+        // =========================================================================
+        // 2. KONFIGURASI DEFAULT CERITA & MEDIA
+        // =========================================================================
+        const STORAGE_KEY = 'romantic_story_config_v2';
+        const IDB_NAME = 'RomanticStoryMediaDB';
+        const IDB_STORE = 'audioStore';
+        const IDB_AUDIO_KEY = 'customBgm';
+
+        const DEFAULT_IMAGES = {
+          welcome: '/src/assets/images/welcome_couple_portrait_1797381255397.jpg',
+          story: '/src/assets/images/memory_couple_moment_1797381255318.jpg',
+          childhoodMe: '/src/assets/images/childhood_boy_vintage_1797383204812.jpg',
+          childhoodPartner: '/src/assets/images/childhood_girl_vintage_1797383204868.jpg',
+        };
+
+        function makeFallbackArtwork(title, subtitle) {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450">
+            <defs>
+              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f7ebe6"/>
+                <stop offset="55%" stop-color="#eed7cf"/>
+                <stop offset="100%" stop-color="#e3c2b8"/>
+              </linearGradient>
+            </defs>
+            <rect width="600" height="450" fill="url(#g)"/>
+            <circle cx="300" cy="185" r="56" fill="none" stroke="#8c3b4a" stroke-opacity="0.35" stroke-width="2"/>
+            <path d="M300 207 C300 207 272 189 272 170 C272 161 279 154 288 154 C294 154 298 158 300 162 C302 158 306 154 312 154 C321 154 328 161 328 170 C328 189 300 207 300 207 Z" fill="none" stroke="#8c3b4a" stroke-width="2.5"/>
+            <text x="300" y="284" text-anchor="middle" font-family="Georgia, serif" font-size="26" fill="#331e22">${title}</text>
+            <text x="300" y="316" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#684c51">${subtitle}</text>
+          </svg>`;
+          return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+        }
+
+        const DEFAULT_CONFIG = {
+          pin: '1234',
+          bgImage: '',
+          welcomeKicker: 'Untukmu, di Hari Spesial Ini',
+          welcomeTitle: 'Sebuah Cerita Kecil untuk Kita',
+          welcomeCaption: 'Langkah yang selalu ingin kuulang bersamamu',
+          startBtnText: 'Start',
+          storyTitle: 'Catatan dari Hati',
+          storyPhotoLabel: 'Kenangan Favoritku',
+          childhoodMeLabel: 'Aku Kecil',
+          childhoodPartnerLabel: 'Kamu Kecil',
+          storyMessage:
+            'Terima kasih sudah hadir dan membuat hari-hari biasa terasa begitu berarti.\n\n' +
+            'Dari dua anak kecil dengan cerita masing-masing, sampai akhirnya bertemu dan berjalan beriringan seperti sekarang, semuanya menjadi bagian favorit dalam hidupku.\n\n' +
+            'Aku menulis halaman kecil ini agar kamu selalu ingat betapa berharganya dirimu bagiku—hari ini, esok, dan seterusnya.',
+          nextBtnText: 'Selanjutnya',
+          typeSpeedMs: 36,
+          photos: {
+            welcome: DEFAULT_IMAGES.welcome,
+            story: DEFAULT_IMAGES.story,
+            childhoodMe: DEFAULT_IMAGES.childhoodMe,
+            childhoodPartner: DEFAULT_IMAGES.childhoodPartner,
+          },
+          gifts: GIFTS_DATA,
+          audioDataUrl: '',
+          audioName: '',
+          audioInIdb: false,
+        };
+
+        // =========================================================================
+        // 3. STATE & STORAGE HELPERS
+        // =========================================================================
+        let appConfig = loadConfigFromStorage();
+        let currentScreen = 'welcome';
+        let currentGiftIndex = 0;
+        let giftTapCount = 0;
+        let isGiftRevealed = false;
+        let typewriterTimer = null;
+        let isTypewriterDone = false;
+        let lenisInstance = null;
+        let lenisRafId = null;
+
+        let adminDraft = null;
+
+        function cloneConfig(cfg) {
+          return JSON.parse(JSON.stringify(cfg));
+        }
+
+        function mergeConfig(raw) {
+          const base = cloneConfig(DEFAULT_CONFIG);
+          if (!raw || typeof raw !== 'object') return base;
+          const merged = {
+            ...base,
+            ...raw,
+            photos: {
+              ...base.photos,
+              ...(raw.photos && typeof raw.photos === 'object' ? raw.photos : {}),
+            },
+          };
+
+          if (!merged.photos.welcome) merged.photos.welcome = DEFAULT_IMAGES.welcome;
+          if (!merged.photos.story) merged.photos.story = DEFAULT_IMAGES.story;
+          if (!merged.photos.childhoodMe) merged.photos.childhoodMe = DEFAULT_IMAGES.childhoodMe;
+          if (!merged.photos.childhoodPartner) merged.photos.childhoodPartner = DEFAULT_IMAGES.childhoodPartner;
+
+          // Merge 3 sequential gifts safely
+          const rawGifts = Array.isArray(raw.gifts) ? raw.gifts : [];
+          merged.gifts = base.gifts.map((defGift, idx) => {
+            const incoming = rawGifts[idx];
+            if (!incoming || typeof incoming !== 'object') return defGift;
+            return {
+              ...defGift,
+              ...incoming,
+              image: incoming.image || defGift.image,
+              items: Array.isArray(incoming.items) ? incoming.items : defGift.items,
+            };
+          });
+
+          if (!merged.pin || String(merged.pin).trim().length < 4) merged.pin = '1234';
+          const speed = Number(merged.typeSpeedMs);
+          merged.typeSpeedMs = Number.isFinite(speed) ? Math.min(90, Math.max(15, speed)) : 36;
+          return merged;
+        }
+
+        function loadConfigFromStorage() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return cloneConfig(DEFAULT_CONFIG);
+            return mergeConfig(JSON.parse(raw));
+          } catch {
+            return cloneConfig(DEFAULT_CONFIG);
+          }
+        }
+
+        function saveConfigToStorage(cfg) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+            return { ok: true };
+          } catch (err) {
+            return { ok: false, error: err };
+          }
+        }
+
+        // IndexedDB fallback for large audio files
+        function openAudioDb() {
+          return new Promise((resolve, reject) => {
+            if (!window.indexedDB) {
+              reject(new Error('IndexedDB tidak tersedia'));
+              return;
+            }
+            const req = indexedDB.open(IDB_NAME, 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(IDB_STORE)) {
+                db.createObjectStore(IDB_STORE);
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+        }
+
+        async function saveAudioToIdb(dataUrl) {
+          const db = await openAudioDb();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(dataUrl, IDB_AUDIO_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        }
+
+        async function loadAudioFromIdb() {
+          try {
+            const db = await openAudioDb();
+            return new Promise((resolve) => {
+              const tx = db.transaction(IDB_STORE, 'readonly');
+              const req = tx.objectStore(IDB_STORE).get(IDB_AUDIO_KEY);
+              req.onsuccess = () => resolve(req.result || '');
+              req.onerror = () => resolve('');
+            });
+          } catch {
+            return '';
+          }
+        }
+
+        async function clearAudioFromIdb() {
+          try {
+            const db = await openAudioDb();
+            return new Promise((resolve) => {
+              const tx = db.transaction(IDB_STORE, 'readwrite');
+              tx.objectStore(IDB_STORE).delete(IDB_AUDIO_KEY);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => resolve();
+            });
+          } catch {
+            // ignore
+          }
+        }
+
+        // Automatic client-side image compression via Canvas
+        function compressImageFile(file, maxDim = 1080, targetBytes = 320000) {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const img = new Image();
+              img.onload = () => {
+                let { width, height } = img;
+                if (width > maxDim || height > maxDim) {
+                  if (width >= height) {
+                    height = Math.round((height * maxDim) / width);
+                    width = maxDim;
+                  } else {
+                    width = Math.round((width * maxDim) / height);
+                    height = maxDim;
+                  }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+
+                let quality = 0.78;
+                let dataUrl = canvas.toDataURL('image/jpeg', quality);
+                while (dataUrl.length > targetBytes && quality > 0.42) {
+                  quality -= 0.09;
+                  dataUrl = canvas.toDataURL('image/jpeg', quality);
+                }
+                resolve(dataUrl);
+              };
+              img.onerror = () => reject(new Error('Gambar tidak valid'));
+              img.src = reader.result;
+            };
+            reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+            reader.readAsDataURL(file);
+          });
+        }
+
+        function readFileAsDataUrl(file) {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Gagal membaca file'));
+            reader.readAsDataURL(file);
+          });
+        }
+
+        // =========================================================================
+        // 4. DOM ELEMENTS
+        // =========================================================================
+        const el = {
+          body: document.body,
+          ambientBackdrop: document.getElementById('ambient-backdrop'),
+          screenWelcome: document.getElementById('screen-welcome'),
+          screenStory: document.getElementById('screen-story'),
+          screenGift: document.getElementById('screen-gift'),
+
+          welcomeCrestTrigger: document.getElementById('welcome-crest-trigger'),
+          welcomeKicker: document.getElementById('welcome-kicker'),
+          welcomeTitle: document.getElementById('welcome-title'),
+          welcomePolaroid: document.getElementById('welcome-polaroid'),
+          welcomePhoto: document.getElementById('welcome-photo'),
+          welcomeCaption: document.getElementById('welcome-caption'),
+          startBtn: document.getElementById('start-btn'),
+          startBtnText: document.getElementById('start-btn-text'),
+
+          storyMediaColumn: document.getElementById('story-media-column'),
+          storyPhotoCard: document.getElementById('story-photo-card'),
+          storyPhoto: document.getElementById('story-photo'),
+          storyPhotoLabel: document.getElementById('story-photo-label'),
+          childhoodMePhoto: document.getElementById('childhood-me-photo'),
+          childhoodMeLabel: document.getElementById('childhood-me-label'),
+          childhoodPartnerPhoto: document.getElementById('childhood-partner-photo'),
+          childhoodPartnerLabel: document.getElementById('childhood-partner-label'),
+
+          letterGlassCard: document.getElementById('letter-glass-card'),
+          storyTitle: document.getElementById('story-title'),
+          storyScrollWrapper: document.getElementById('story-scroll-wrapper'),
+          storyScrollContent: document.getElementById('story-scroll-content'),
+          storyTypedText: document.getElementById('story-typed-text'),
+          typewriterCursor: document.getElementById('typewriter-cursor'),
+          skipTypewriterBtn: document.getElementById('skip-typewriter-btn'),
+          nextBtnWrap: document.getElementById('next-btn-wrap'),
+          nextBtn: document.getElementById('next-btn'),
+          nextBtnText: document.getElementById('next-btn-text'),
+
+          giftProgressTrail: document.getElementById('gift-progress-trail'),
+          giftClosedStage: document.getElementById('gift-closed-stage'),
+          giftClosedLabel: document.getElementById('gift-closed-label'),
+          giftStageTitle: document.getElementById('gift-stage-title'),
+          giftInstruction: document.getElementById('gift-instruction'),
+          giftBoxBtn: document.getElementById('gift-box-btn'),
+          giftSvg: document.getElementById('gift-svg'),
+          giftLid: document.getElementById('gift-lid'),
+          giftBase: document.getElementById('gift-base'),
+          giftShadow: document.getElementById('gift-shadow'),
+          giftTapCounter: document.getElementById('gift-tap-counter'),
+
+          giftRevealedStage: document.getElementById('gift-revealed-stage'),
+          giftRevealCard: document.getElementById('gift-reveal-card'),
+          giftPhoto: document.getElementById('gift-photo'),
+          giftRevealLabel: document.getElementById('gift-reveal-label'),
+          giftRevealTitle: document.getElementById('gift-reveal-title'),
+          giftRevealMessage: document.getElementById('gift-reveal-message'),
+          hamperContentsBox: document.getElementById('hamper-contents-box'),
+          hamperItemsList: document.getElementById('hamper-items-list'),
+          giftClosingNote: document.getElementById('gift-closing-note'),
+          nextGiftBtn: document.getElementById('next-gift-btn'),
+          nextGiftBtnText: document.getElementById('next-gift-btn-text'),
+          replayStoryBtn: document.getElementById('replay-story-btn'),
+
+          audioToggleBtn: document.getElementById('audio-toggle-btn'),
+          audioIconPlaying: document.getElementById('audio-icon-playing'),
+          audioIconMuted: document.getElementById('audio-icon-muted'),
+          audioToggleLabel: document.getElementById('audio-toggle-label'),
+
+          adminHotspot: document.getElementById('admin-hotspot'),
+          pinModal: document.getElementById('pin-modal'),
+          pinForm: document.getElementById('pin-form'),
+          pinInput: document.getElementById('pin-input'),
+          pinError: document.getElementById('pin-error'),
+          pinCloseBtn: document.getElementById('pin-close-btn'),
+
+          adminModal: document.getElementById('admin-modal'),
+          adminExitTopBtn: document.getElementById('admin-exit-top-btn'),
+          adminExitBottomBtn: document.getElementById('admin-exit-bottom-btn'),
+          saveAdminBtn: document.getElementById('save-admin-btn'),
+          resetDefaultBtn: document.getElementById('reset-default-btn'),
+          adminStatusMsg: document.getElementById('admin-status-msg'),
+
+          previewBgImage: document.getElementById('preview-bg-image'),
+          adminBgStatus: document.getElementById('admin-bg-status'),
+          inputBgImage: document.getElementById('input-bg-image'),
+          clearBgImage: document.getElementById('clear-bg-image'),
+
+          previewPhotoWelcome: document.getElementById('preview-photo-welcome'),
+          previewPhotoStory: document.getElementById('preview-photo-story'),
+          previewPhotoChildhoodMe: document.getElementById('preview-photo-childhood-me'),
+          previewPhotoChildhoodPartner: document.getElementById('preview-photo-childhood-partner'),
+
+          inputPhotoWelcome: document.getElementById('input-photo-welcome'),
+          inputPhotoStory: document.getElementById('input-photo-story'),
+          inputPhotoChildhoodMe: document.getElementById('input-photo-childhood-me'),
+          inputPhotoChildhoodPartner: document.getElementById('input-photo-childhood-partner'),
+
+          clearPhotoWelcome: document.getElementById('clear-photo-welcome'),
+          clearPhotoStory: document.getElementById('clear-photo-story'),
+          clearPhotoChildhoodMe: document.getElementById('clear-photo-childhood-me'),
+          clearPhotoChildhoodPartner: document.getElementById('clear-photo-childhood-partner'),
+
+          editChildhoodMeLabel: document.getElementById('edit-childhood-me-label'),
+          editChildhoodPartnerLabel: document.getElementById('edit-childhood-partner-label'),
+
+          adminAudioStatus: document.getElementById('admin-audio-status'),
+          inputBgmAudio: document.getElementById('input-bgm-audio'),
+          clearBgmAudio: document.getElementById('clear-bgm-audio'),
+          adminAudioPreview: document.getElementById('admin-audio-preview'),
+
+          editWelcomeKicker: document.getElementById('edit-welcome-kicker'),
+          editWelcomeTitle: document.getElementById('edit-welcome-title'),
+          editWelcomeCaption: document.getElementById('edit-welcome-caption'),
+          editStartBtnText: document.getElementById('edit-start-btn-text'),
+          editStoryTitle: document.getElementById('edit-story-title'),
+          editNextBtnText: document.getElementById('edit-next-btn-text'),
+          editStoryMessage: document.getElementById('edit-story-message'),
+          editTypeSpeed: document.getElementById('edit-type-speed'),
+          typeSpeedLabel: document.getElementById('type-speed-label'),
+          editAdminPin: document.getElementById('edit-admin-pin'),
+
+          exportJsonBtn: document.getElementById('export-json-btn'),
+          importJsonInput: document.getElementById('import-json-input'),
+          celebrationCanvas: document.getElementById('celebration-canvas'),
+        };
+
+        // Resilient image error fallbacks
+        function bindFallback(imgEl, title, subtitle) {
+          imgEl.addEventListener('error', function () {
+            if (!this.dataset.fallbackUsed) {
+              this.dataset.fallbackUsed = '1';
+              this.src = makeFallbackArtwork(title, subtitle);
+            }
+          });
+        }
+        bindFallback(el.welcomePhoto, 'Cerita Kita', 'Foto Pembuka');
+        bindFallback(el.storyPhoto, 'Kenangan Berdua', 'Foto Bersama');
+        bindFallback(el.childhoodMePhoto, 'Aku Kecil', 'Kenangan Masa Kecil');
+        bindFallback(el.childhoodPartnerPhoto, 'Kamu Kecil', 'Kenangan Masa Kecil');
+        bindFallback(el.giftPhoto, 'Hadiah Spesial', 'Untukmu');
+
+        // =========================================================================
+        // 5. ROMANTIC BGM ENGINE (Custom Audio + Built-in Gentle WebAudio Piano)
+        // =========================================================================
+        const bgmEngine = {
+          audioEl: null,
+          audioCtx: null,
+          masterGain: null,
+          synthTimer: null,
+          isStarted: false,
+          isMuted: false,
+          customSrc: '',
+          noteIndex: 0,
+          notes: [
+            349.23, 440.0, 523.25, 659.25, 523.25, 440.0,
+            293.66, 349.23, 440.0, 523.25, 440.0, 349.23,
+            233.08, 293.66, 349.23, 440.0, 349.23, 293.66,
+            261.63, 329.63, 392.0, 523.25, 392.0, 329.63,
+          ],
+
+          async loadAudioSource() {
+            let src = appConfig.audioDataUrl || '';
+            if (!src && appConfig.audioInIdb) {
+              src = await loadAudioFromIdb();
+            }
+            this.customSrc = src;
+            if (this.audioEl) {
+              this.audioEl.pause();
+              this.audioEl = null;
+            }
+            if (src) {
+              this.audioEl = new Audio(src);
+              this.audioEl.loop = true;
+              this.audioEl.volume = 0;
+            }
+          },
+
+          async startWithFadeIn() {
+            this.isStarted = true;
+            this.showFloatingControl();
+
+            if (this.customSrc && !this.audioEl) {
+              await this.loadAudioSource();
+            }
+
+            if (this.audioEl) {
+              this.stopSynth();
+              this.audioEl.volume = 0;
+              try {
+                await this.audioEl.play();
+              } catch {
+                // ignore blocked autoplay
+              }
+              if (!this.isMuted) {
+                this.fadeElementVolume(0, 0.72, 2200);
+              }
+            } else {
+              this.startSynthWithFadeIn();
+            }
+            this.updateAudioToggleUI();
+          },
+
+          fadeElementVolume(from, to, durationMs) {
+            if (!this.audioEl) return;
+            const target = { v: from };
+            if (window.gsap) {
+              gsap.to(target, {
+                v: to,
+                duration: durationMs / 1000,
+                ease: 'power1.out',
+                onUpdate: () => {
+                  if (this.audioEl) this.audioEl.volume = Math.max(0, Math.min(1, target.v));
+                },
+              });
+            } else {
+              this.audioEl.volume = to;
+            }
+          },
+
+          ensureAudioCtx() {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            if (!this.audioCtx) {
+              this.audioCtx = new Ctx();
+              this.masterGain = this.audioCtx.createGain();
+              this.masterGain.gain.value = 0;
+              this.masterGain.connect(this.audioCtx.destination);
+            }
+            if (this.audioCtx.state === 'suspended') {
+              this.audioCtx.resume().catch(() => {});
+            }
+            return this.audioCtx;
+          },
+
+          playSoftTone(freq) {
+            if (!this.audioCtx || !this.masterGain || this.isMuted) return;
+            const now = this.audioCtx.currentTime;
+            const osc = this.audioCtx.createOscillator();
+            const sub = this.audioCtx.createOscillator();
+            const env = this.audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            sub.type = 'triangle';
+            sub.frequency.setValueAtTime(freq * 2, now);
+
+            const subGain = this.audioCtx.createGain();
+            subGain.gain.value = 0.08;
+
+            env.gain.setValueAtTime(0.0001, now);
+            env.gain.exponentialRampToValueAtTime(0.18, now + 0.08);
+            env.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+
+            osc.connect(env);
+            sub.connect(subGain);
+            subGain.connect(env);
+            env.connect(this.masterGain);
+
+            osc.start(now);
+            sub.start(now);
+            osc.stop(now + 2.5);
+            sub.stop(now + 2.5);
+          },
+
+          startSynthWithFadeIn() {
+            const ctx = this.ensureAudioCtx();
+            if (!ctx || !this.masterGain) return;
+            this.stopSynth();
+
+            const now = ctx.currentTime;
+            this.masterGain.gain.cancelScheduledValues(now);
+            this.masterGain.gain.setValueAtTime(0.001, now);
+            this.masterGain.gain.linearRampToValueAtTime(this.isMuted ? 0 : 0.48, now + 2.2);
+
+            const step = () => {
+              if (!this.isStarted || this.customSrc) return;
+              const freq = this.notes[this.noteIndex % this.notes.length];
+              this.playSoftTone(freq);
+              this.noteIndex += 1;
+            };
+            step();
+            this.synthTimer = setInterval(step, 760);
+          },
+
+          stopSynth() {
+            if (this.synthTimer) {
+              clearInterval(this.synthTimer);
+              this.synthTimer = null;
+            }
+          },
+
+          toggleMute() {
+            this.isMuted = !this.isMuted;
+            if (this.audioEl) {
+              if (this.isMuted) {
+                this.fadeElementVolume(this.audioEl.volume, 0, 350);
+              } else {
+                this.audioEl.play().catch(() => {});
+                this.fadeElementVolume(0, 0.72, 600);
+              }
+            }
+            if (this.masterGain && this.audioCtx) {
+              const now = this.audioCtx.currentTime;
+              this.masterGain.gain.cancelScheduledValues(now);
+              this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+              this.masterGain.gain.linearRampToValueAtTime(this.isMuted ? 0 : 0.48, now + 0.35);
+            }
+            this.updateAudioToggleUI();
+          },
+
+          showFloatingControl() {
+            el.audioToggleBtn.classList.add('is-visible');
+            if (window.gsap) {
+              gsap.to(el.audioToggleBtn, {
+                opacity: 1,
+                y: 0,
+                duration: 0.6,
+                ease: 'power2.out',
+              });
+            } else {
+              el.audioToggleBtn.style.opacity = '1';
+              el.audioToggleBtn.style.transform = 'none';
+            }
+          },
+
+          updateAudioToggleUI() {
+            const playing = this.isStarted && !this.isMuted;
+            el.audioToggleBtn.classList.toggle('is-playing', playing);
+            el.audioToggleBtn.setAttribute('aria-pressed', String(this.isMuted));
+            el.audioIconPlaying.style.display = playing ? 'block' : 'none';
+            el.audioIconMuted.style.display = playing ? 'none' : 'block';
+            el.audioToggleLabel.textContent = playing ? 'Musik Aktif' : 'Musik Hening';
+          },
+        };
+
+        el.audioToggleBtn.addEventListener('click', () => bgmEngine.toggleMute());
+
+        // =========================================================================
+        // 6. RENDER CONFIG TO LIVE DOM (INCLUDING CUSTOM BACKGROUND & CHILDHOOD)
+        // =========================================================================
+        function applyBackgroundToDom() {
+          if (appConfig.bgImage) {
+            el.ambientBackdrop.style.backgroundImage = `url("${appConfig.bgImage}")`;
+            el.ambientBackdrop.classList.add('has-custom-bg');
+          } else {
+            el.ambientBackdrop.style.backgroundImage = '';
+            el.ambientBackdrop.classList.remove('has-custom-bg');
+          }
+        }
+
+        function applyConfigToDom() {
+          applyBackgroundToDom();
+
+          el.welcomeKicker.textContent = appConfig.welcomeKicker;
+          el.welcomeTitle.textContent = appConfig.welcomeTitle;
+          el.welcomeCaption.textContent = appConfig.welcomeCaption;
+          el.startBtnText.textContent = appConfig.startBtnText;
+
+          el.storyTitle.textContent = appConfig.storyTitle;
+          el.storyPhotoLabel.textContent = appConfig.storyPhotoLabel;
+          el.childhoodMeLabel.textContent = appConfig.childhoodMeLabel;
+          el.childhoodPartnerLabel.textContent = appConfig.childhoodPartnerLabel;
+          el.nextBtnText.textContent = appConfig.nextBtnText;
+
+          delete el.welcomePhoto.dataset.fallbackUsed;
+          delete el.storyPhoto.dataset.fallbackUsed;
+          delete el.childhoodMePhoto.dataset.fallbackUsed;
+          delete el.childhoodPartnerPhoto.dataset.fallbackUsed;
+
+          el.welcomePhoto.src = appConfig.photos.welcome || DEFAULT_IMAGES.welcome;
+          el.storyPhoto.src = appConfig.photos.story || DEFAULT_IMAGES.story;
+          el.childhoodMePhoto.src = appConfig.photos.childhoodMe || DEFAULT_IMAGES.childhoodMe;
+          el.childhoodPartnerPhoto.src = appConfig.photos.childhoodPartner || DEFAULT_IMAGES.childhoodPartner;
+
+          if (currentScreen === 'story' && isTypewriterDone) {
+            el.storyTypedText.textContent = appConfig.storyMessage;
+          }
+
+          if (currentScreen === 'gift') {
+            renderActiveGiftStage(isGiftRevealed);
+          }
+        }
+
+        // =========================================================================
+        // 7. LENIS SMOOTH SCROLLING ON STORY MESSAGE AREA
+        // =========================================================================
+        function initStoryLenis() {
+          destroyStoryLenis();
+          if (typeof window.Lenis === 'undefined') return;
+          lenisInstance = new window.Lenis({
+            wrapper: el.storyScrollWrapper,
+            content: el.storyScrollContent,
+            duration: 1.15,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            smoothWheel: true,
+            touchMultiplier: 1.3,
+          });
+
+          function raf(time) {
+            if (!lenisInstance) return;
+            lenisInstance.raf(time);
+            lenisRafId = requestAnimationFrame(raf);
+          }
+          lenisRafId = requestAnimationFrame(raf);
+        }
+
+        function destroyStoryLenis() {
+          if (lenisRafId) {
+            cancelAnimationFrame(lenisRafId);
+            lenisRafId = null;
+          }
+          if (lenisInstance) {
+            lenisInstance.destroy();
+            lenisInstance = null;
+          }
+        }
+
+        // =========================================================================
+        // 8. TYPEWRITER EFFECT (SCREEN 2)
+        // =========================================================================
+        function startTypewriter() {
+          stopTypewriter();
+          const fullText = appConfig.storyMessage || '';
+          const speed = Number(appConfig.typeSpeedMs) || 36;
+          let index = 0;
+
+          isTypewriterDone = false;
+          el.storyTypedText.textContent = '';
+          el.typewriterCursor.classList.remove('is-done');
+          el.skipTypewriterBtn.style.display = 'inline-flex';
+          el.nextBtnWrap.classList.remove('is-ready');
+          el.nextBtnWrap.style.opacity = '0';
+          el.storyScrollWrapper.scrollTop = 0;
+
+          if (!fullText.length) {
+            finishTypewriter();
+            return;
+          }
+
+          function tick() {
+            if (index >= fullText.length) {
+              finishTypewriter();
+              return;
+            }
+            const nextChar = fullText.charAt(index);
+            el.storyTypedText.textContent += nextChar;
+            index += 1;
+
+            const wrap = el.storyScrollWrapper;
+            const nearBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 64;
+            if (nearBottom && wrap.scrollHeight > wrap.clientHeight) {
+              wrap.scrollTop = wrap.scrollHeight;
+            }
+
+            let delay = speed;
+            if (nextChar === '\n') delay = speed * 5.2;
+            else if (nextChar === '.' || nextChar === '!' || nextChar === '?') delay = speed * 4.2;
+            else if (nextChar === ',') delay = speed * 2.4;
+
+            typewriterTimer = setTimeout(tick, delay);
+          }
+
+          typewriterTimer = setTimeout(tick, 320);
+        }
+
+        function stopTypewriter() {
+          if (typewriterTimer) {
+            clearTimeout(typewriterTimer);
+            typewriterTimer = null;
+          }
+        }
+
+        function finishTypewriter() {
+          stopTypewriter();
+          isTypewriterDone = true;
+          el.storyTypedText.textContent = appConfig.storyMessage || '';
+          el.typewriterCursor.classList.add('is-done');
+          el.skipTypewriterBtn.style.display = 'none';
+          el.nextBtnWrap.classList.add('is-ready');
+
+          if (lenisInstance) {
+            lenisInstance.resize();
+          }
+
+          if (window.gsap) {
+            gsap.fromTo(
+              el.nextBtnWrap,
+              { opacity: 0, y: 12 },
+              { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }
+            );
+          } else {
+            el.nextBtnWrap.style.opacity = '1';
+            el.nextBtnWrap.style.transform = 'none';
+          }
+        }
+
+        el.skipTypewriterBtn.addEventListener('click', finishTypewriter);
+
+        // =========================================================================
+        // 9. SCREEN TRANSITIONS (GSAP)
+        // =========================================================================
+        let pulseTween = null;
+
+        function startWelcomeIdlePulse() {
+          if (!window.gsap) return;
+          const halo = document.getElementById('start-glow-halo');
+          if (!halo) return;
+          if (pulseTween) pulseTween.kill();
+          pulseTween = gsap.fromTo(
+            halo,
+            { opacity: 0.35, scale: 0.96 },
+            {
+              opacity: 0.9,
+              scale: 1.14,
+              duration: 1.5,
+              repeat: -1,
+              yoyo: true,
+              ease: 'sine.inOut',
+            }
+          );
+        }
+
+        function animateWelcomeEntrance() {
+          if (!window.gsap) {
+            startWelcomeIdlePulse();
+            return;
+          }
+          gsap.fromTo(
+            [el.welcomeKicker, el.welcomeTitle, el.welcomePolaroid, el.startBtn],
+            { opacity: 0, y: 20 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.85,
+              stagger: 0.12,
+              ease: 'power3.out',
+              clearProps: 'transform',
+              onComplete: startWelcomeIdlePulse,
+            }
+          );
+        }
+
+        function switchScreen(targetName) {
+          const map = {
+            welcome: el.screenWelcome,
+            story: el.screenStory,
+            gift: el.screenGift,
+          };
+
+          const outgoing = map[currentScreen];
+          const incoming = map[targetName];
+          if (!incoming || currentScreen === targetName) return;
+
+          const finalizeSwitch = () => {
+            outgoing.classList.remove('is-active');
+            incoming.classList.add('is-active');
+            currentScreen = targetName;
+            el.body.setAttribute('data-screen', targetName);
+
+            if (targetName === 'welcome') {
+              destroyStoryLenis();
+              stopTypewriter();
+              resetGiftSequence();
+              animateWelcomeEntrance();
+            } else if (targetName === 'story') {
+              initStoryLenis();
+              if (window.gsap) {
+                gsap.fromTo(
+                  [el.storyMediaColumn, el.letterGlassCard],
+                  { opacity: 0, y: 24 },
+                  {
+                    opacity: 1,
+                    y: 0,
+                    duration: 0.75,
+                    stagger: 0.14,
+                    ease: 'power3.out',
+                    clearProps: 'transform',
+                  }
+                );
+              }
+              startTypewriter();
+            } else if (targetName === 'gift') {
+              destroyStoryLenis();
+              stopTypewriter();
+              resetGiftSequence();
+              if (window.gsap) {
+                gsap.fromTo(
+                  el.giftClosedStage,
+                  { opacity: 0, y: 24, scale: 0.96 },
+                  {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 0.75,
+                    ease: 'power3.out',
+                    clearProps: 'transform',
+                  }
+                );
+              }
+            }
+          };
+
+          if (window.gsap) {
+            gsap.to(outgoing, {
+              opacity: 0,
+              y: -16,
+              duration: 0.42,
+              ease: 'power2.in',
+              onComplete: () => {
+                gsap.set(outgoing, { clearProps: 'opacity,transform' });
+                finalizeSwitch();
+              },
+            });
+          } else {
+            finalizeSwitch();
+          }
+        }
+
+        el.startBtn.addEventListener('click', () => {
+          if (pulseTween) {
+            pulseTween.kill();
+            pulseTween = null;
+          }
+          bgmEngine.startWithFadeIn();
+          switchScreen('story');
+        });
+
+        el.nextBtn.addEventListener('click', () => {
+          switchScreen('gift');
+        });
+
+        el.replayStoryBtn.addEventListener('click', () => {
+          stopCelebrationParticles();
+          switchScreen('welcome');
+        });
+
+        // =========================================================================
+        // 10. SEQUENTIAL 3-GIFT REVEAL + CUSTOM SVG HAMPER ICONS + CANVAS BURST
+        // =========================================================================
+        let particles = [];
+        let particleRaf = null;
+
+        function getHamperItemSvg(itemName, index) {
+          const lower = String(itemName).toLowerCase();
+          if (lower.includes('boneka') || index === 0) {
+            // Custom Teddy Bear SVG
+            return `<svg class="hamper-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="7" cy="7" r="2.5"/>
+              <circle cx="17" cy="7" r="2.5"/>
+              <circle cx="12" cy="12" r="5.5"/>
+              <circle cx="10.2" cy="11.2" r="0.6" fill="currentColor"/>
+              <circle cx="13.8" cy="11.2" r="0.6" fill="currentColor"/>
+              <ellipse cx="12" cy="13.8" rx="1.8" ry="1.3"/>
+              <path d="M8.5 16.8c-1.8 1-2.5 2.5-2.5 4.2h12c0-1.7-.7-3.2-2.5-4.2"/>
+            </svg>`;
+          }
+          if (lower.includes('tumbler') || lower.includes('botol') || index === 1) {
+            // Custom Insulated Tumbler SVG
+            return `<svg class="hamper-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 6h8l-.8 13.5a1.5 1.5 0 0 1-1.5 1.5h-3.4a1.5 1.5 0 0 1-1.5-1.5L8 6Z"/>
+              <path d="M9 6V4.2A1.2 1.2 0 0 1 10.2 3h3.6A1.2 1.2 0 0 1 15 4.2V6"/>
+              <line x1="8.4" y1="10" x2="15.6" y2="10"/>
+            </svg>`;
+          }
+          // Custom Compact Wallet SVG
+          return `<svg class="hamper-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="6" width="18" height="13" rx="2.5"/>
+            <path d="M16 12.5h5v3h-5a1.5 1.5 0 0 1 0-3Z"/>
+            <path d="M6 6V4.8A1.8 1.8 0 0 1 7.8 3h8.4"/>
+          </svg>`;
+        }
+
+        function updateGiftProgressTrail() {
+          const steps = el.giftProgressTrail.querySelectorAll('.gift-progress-step');
+          steps.forEach((stepEl, idx) => {
+            stepEl.classList.toggle('is-current', idx === currentGiftIndex);
+            stepEl.classList.toggle('is-completed', idx < currentGiftIndex);
+          });
+        }
+
+        function renderActiveGiftStage(revealed) {
+          const gift = appConfig.gifts[currentGiftIndex] || GIFTS_DATA[0];
+          updateGiftProgressTrail();
+
+          if (!revealed) {
+            el.giftClosedLabel.textContent = gift.label;
+            el.giftStageTitle.textContent = gift.stageTitle;
+            el.giftInstruction.textContent = gift.instruction;
+            el.giftTapCounter.textContent =
+              gift.tapsRequired > 1 ? `${Math.min(giftTapCount, gift.tapsRequired)} / ${gift.tapsRequired} ketukan` : '';
+            el.giftBoxBtn.setAttribute('aria-label', `${gift.label}: ${gift.instruction}`);
+
+            el.giftClosedStage.style.display = 'flex';
+            el.giftClosedStage.style.opacity = '1';
+            el.giftRevealedStage.classList.remove('is-visible');
+            el.giftBoxBtn.disabled = false;
+
+            if (window.gsap) {
+              gsap.set([el.giftSvg, el.giftLid, el.giftBase, el.giftShadow], {
+                clearProps: 'all',
+              });
+            }
+          } else {
+            el.giftClosedStage.style.display = 'none';
+            el.giftRevealedStage.classList.add('is-visible');
+
+            delete el.giftPhoto.dataset.fallbackUsed;
+            el.giftPhoto.src = gift.image || GIFTS_DATA[currentGiftIndex].image;
+            el.giftPhoto.alt = `Foto hadiah ${gift.title}`;
+
+            el.giftRevealLabel.textContent = gift.isGrandFinale ? `${gift.label} · Penutup Spesial` : gift.label;
+            el.giftRevealTitle.textContent = gift.title;
+            el.giftRevealMessage.textContent = gift.message;
+
+            if (gift.isGrandFinale && Array.isArray(gift.items) && gift.items.length > 0) {
+              el.hamperItemsList.innerHTML = gift.items
+                .map(
+                  (item, idx) =>
+                    `<li class="hamper-item-row">${getHamperItemSvg(item, idx)}<span>${escapeHtml(item)}</span></li>`
+                )
+                .join('');
+              el.giftClosingNote.textContent = gift.closingNote || '';
+              el.hamperContentsBox.style.display = 'block';
+            } else {
+              el.hamperContentsBox.style.display = 'none';
+              el.hamperItemsList.innerHTML = '';
+              el.giftClosingNote.textContent = '';
+            }
+
+            const hasNextGift = currentGiftIndex < appConfig.gifts.length - 1;
+            if (hasNextGift) {
+              el.nextGiftBtnText.textContent = gift.nextButtonText || `Lanjut ke Gift #${currentGiftIndex + 2}`;
+              el.nextGiftBtn.style.display = 'inline-flex';
+              el.replayStoryBtn.style.display = 'none';
+            } else {
+              el.nextGiftBtn.style.display = 'none';
+              el.replayStoryBtn.style.display = 'inline-flex';
+            }
+          }
+        }
+
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        }
+
+        function resetGiftSequence() {
+          currentGiftIndex = 0;
+          giftTapCount = 0;
+          isGiftRevealed = false;
+          renderActiveGiftStage(false);
+        }
+
+        function launchCelebrationBurst(originX, originY, isGrandFinale) {
+          const canvas = el.celebrationCanvas;
+          const ctx = canvas.getContext('2d');
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = window.innerWidth * dpr;
+          canvas.height = window.innerHeight * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const colors = ['#D99B66', '#E5CBA3', '#C77D84', '#8C3B4A', '#F3D5CE', '#FFF7F2'];
+          const count = isGrandFinale ? 115 : 42;
+          particles = [];
+
+          for (let i = 0; i < count; i += 1) {
+            const isPetal = isGrandFinale ? i % 2 === 0 : i % 3 === 0;
+            const angle = Math.random() * Math.PI * 2;
+            const speed = isPetal ? 2.5 + Math.random() * 6 : 3.5 + Math.random() * 8;
+            particles.push({
+              x: originX,
+              y: originY,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - (isPetal ? 3.2 : 4.0),
+              size: isPetal ? 5.5 + Math.random() * 5.5 : 2 + Math.random() * 2.5,
+              rotation: Math.random() * Math.PI * 2,
+              vr: (Math.random() - 0.5) * 0.14,
+              color: colors[i % colors.length],
+              isPetal,
+              alpha: 1,
+              gravity: isPetal ? 0.08 : 0.14,
+              swayPhase: Math.random() * Math.PI * 2,
+            });
+          }
+
+          if (particleRaf) cancelAnimationFrame(particleRaf);
+
+          function animateParticles() {
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            let alive = 0;
+
+            for (const p of particles) {
+              p.swayPhase += 0.06;
+              p.vx *= 0.985;
+              p.vy += p.gravity;
+              p.x += p.vx + (p.isPetal ? Math.sin(p.swayPhase) * 0.7 : 0);
+              p.y += p.vy;
+              p.rotation += p.vr;
+              p.alpha -= p.isPetal ? 0.0045 : 0.012;
+
+              if (p.alpha <= 0 || p.y > window.innerHeight + 40) continue;
+              alive += 1;
+
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, p.alpha);
+              ctx.translate(p.x, p.y);
+              ctx.rotate(p.rotation);
+              ctx.fillStyle = p.color;
+
+              if (p.isPetal) {
+                ctx.beginPath();
+                ctx.moveTo(0, -p.size);
+                ctx.bezierCurveTo(p.size * 0.9, -p.size * 0.4, p.size * 0.9, p.size * 0.6, 0, p.size);
+                ctx.bezierCurveTo(-p.size * 0.9, p.size * 0.6, -p.size * 0.9, -p.size * 0.4, 0, -p.size);
+                ctx.fill();
+              } else {
+                ctx.beginPath();
+                ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+
+            if (alive > 0) {
+              particleRaf = requestAnimationFrame(animateParticles);
+            } else {
+              ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+              particleRaf = null;
+            }
+          }
+
+          particleRaf = requestAnimationFrame(animateParticles);
+        }
+
+        function stopCelebrationParticles() {
+          if (particleRaf) {
+            cancelAnimationFrame(particleRaf);
+            particleRaf = null;
+          }
+          const ctx = el.celebrationCanvas.getContext('2d');
+          ctx.clearRect(0, 0, el.celebrationCanvas.width, el.celebrationCanvas.height);
+        }
+
+        function handleGiftTap() {
+          if (isGiftRevealed) return;
+          const gift = appConfig.gifts[currentGiftIndex] || GIFTS_DATA[0];
+          const tapsNeeded = gift.tapsRequired || 1;
+          giftTapCount += 1;
+
+          if (tapsNeeded > 1) {
+            el.giftTapCounter.textContent = `${Math.min(giftTapCount, tapsNeeded)} / ${tapsNeeded} ketukan`;
+          }
+
+          if (giftTapCount < tapsNeeded) {
+            if (giftTapCount === 1) {
+              el.giftInstruction.textContent = 'Sedikit lagi... tap sekali lagi';
+              if (window.gsap) {
+                gsap
+                  .timeline()
+                  .to(el.giftSvg, { rotation: -6, scale: 1.07, duration: 0.1, ease: 'power2.out' })
+                  .to(el.giftSvg, { rotation: 6, duration: 0.1 })
+                  .to(el.giftSvg, { rotation: -3, duration: 0.09 })
+                  .to(el.giftSvg, { rotation: 0, scale: 1.05, duration: 0.16, ease: 'back.out(2)' });
+              }
+            } else {
+              el.giftInstruction.textContent = 'Satu ketukan terakhir!';
+              if (window.gsap) {
+                gsap
+                  .timeline()
+                  .to(el.giftSvg, { rotation: 8, scale: 1.13, duration: 0.09 })
+                  .to(el.giftSvg, { rotation: -8, duration: 0.09 })
+                  .to(el.giftSvg, { rotation: 5, duration: 0.08 })
+                  .to(el.giftSvg, { rotation: 0, scale: 1.12, duration: 0.18, ease: 'back.out(2.2)' })
+                  .to(el.giftLid, { y: -8, rotation: -3, transformOrigin: 'center', duration: 0.2 }, '<');
+              }
+            }
+            return;
+          }
+
+          // Open current gift!
+          isGiftRevealed = true;
+          el.giftBoxBtn.disabled = true;
+
+          const rect = el.giftBoxBtn.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          launchCelebrationBurst(cx, cy, Boolean(gift.isGrandFinale));
+
+          const showRevealedCard = () => {
+            renderActiveGiftStage(true);
+            if (window.gsap) {
+              gsap.fromTo(
+                el.giftRevealCard,
+                { opacity: 0, scale: 0.9, y: 24 },
+                { opacity: 1, scale: 1, y: 0, duration: 0.78, ease: 'back.out(1.4)' }
+              );
+            }
+          };
+
+          if (window.gsap) {
+            gsap
+              .timeline({ onComplete: showRevealedCard })
+              .to(el.giftLid, {
+                y: gift.isGrandFinale ? -75 : -46,
+                x: gift.isGrandFinale ? 24 : 12,
+                rotation: gift.isGrandFinale ? 18 : 10,
+                opacity: 0,
+                duration: 0.48,
+                ease: 'power3.out',
+              })
+              .to(
+                el.giftClosedStage,
+                {
+                  opacity: 0,
+                  scale: 0.94,
+                  duration: 0.3,
+                  ease: 'power2.in',
+                },
+                '-=0.14'
+              );
+          } else {
+            showRevealedCard();
+          }
+        }
+
+        el.giftBoxBtn.addEventListener('click', handleGiftTap);
+
+        el.nextGiftBtn.addEventListener('click', () => {
+          if (currentGiftIndex >= appConfig.gifts.length - 1) return;
+          const goNext = () => {
+            currentGiftIndex += 1;
+            giftTapCount = 0;
+            isGiftRevealed = false;
+            renderActiveGiftStage(false);
+            if (window.gsap) {
+              gsap.fromTo(
+                el.giftClosedStage,
+                { opacity: 0, y: 20, scale: 0.95 },
+                { opacity: 1, y: 0, scale: 1, duration: 0.65, ease: 'power3.out', clearProps: 'transform' }
+              );
+            }
+          };
+
+          if (window.gsap) {
+            gsap.to(el.giftRevealedStage, {
+              opacity: 0,
+              y: -14,
+              duration: 0.32,
+              ease: 'power2.in',
+              onComplete: () => {
+                gsap.set(el.giftRevealedStage, { clearProps: 'opacity,transform' });
+                goNext();
+              },
+            });
+          } else {
+            goNext();
+          }
+        });
+
+        // =========================================================================
+        // 11. HIDDEN ADMIN TRIGGER (5 CONSECUTIVE TAPS) & PIN MODAL
+        // =========================================================================
+        let secretTapCount = 0;
+        let secretTapResetTimer = null;
+
+        function registerSecretTap() {
+          secretTapCount += 1;
+          if (secretTapResetTimer) clearTimeout(secretTapResetTimer);
+          secretTapResetTimer = setTimeout(() => {
+            secretTapCount = 0;
+          }, 3500);
+
+          if (secretTapCount >= 5) {
+            secretTapCount = 0;
+            clearTimeout(secretTapResetTimer);
+            openPinModal();
+          }
+        }
+
+        el.adminHotspot.addEventListener('click', registerSecretTap);
+        el.welcomeCrestTrigger.addEventListener('click', registerSecretTap);
+
+        function openPinModal() {
+          if (pulseTween) pulseTween.pause();
+          el.pinInput.value = '';
+          el.pinError.textContent = '';
+          el.pinModal.classList.add('is-open');
+          setTimeout(() => el.pinInput.focus(), 60);
+        }
+
+        function closePinModal() {
+          el.pinModal.classList.remove('is-open');
+          if (pulseTween && currentScreen === 'welcome') pulseTween.resume();
+        }
+
+        el.pinCloseBtn.addEventListener('click', closePinModal);
+        el.pinModal.addEventListener('click', (e) => {
+          if (e.target === el.pinModal) closePinModal();
+        });
+
+        el.pinForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const entered = (el.pinInput.value || '').trim();
+          if (entered === String(appConfig.pin)) {
+            closePinModal();
+            openAdminModal();
+          } else {
+            el.pinError.textContent = 'PIN tidak cocok. Silakan coba lagi.';
+            el.pinInput.select();
+          }
+        });
+
+        // =========================================================================
+        // 12. HIDDEN ADMIN DASHBOARD LOGIC
+        // =========================================================================
+        function describeTypeSpeed(ms) {
+          if (ms <= 24) return `${ms} ms/huruf · Cepat`;
+          if (ms <= 50) return `${ms} ms/huruf · Nyaman`;
+          return `${ms} ms/huruf · Puitis`;
+        }
+
+        function updateAdminBgPreview(bgDataUrl) {
+          if (bgDataUrl) {
+            el.previewBgImage.src = bgDataUrl;
+            el.previewBgImage.style.display = 'block';
+            el.adminBgStatus.textContent = 'Menggunakan latar belakang file kustom';
+          } else {
+            el.previewBgImage.removeAttribute('src');
+            el.previewBgImage.style.display = 'none';
+            el.adminBgStatus.textContent = 'Menggunakan gradasi warna romantis bawaan';
+          }
+        }
+
+        function updateAdminAudioPreview(dataUrl, fileName) {
+          if (dataUrl) {
+            el.adminAudioStatus.textContent = fileName
+              ? `Audio aktif: ${fileName}`
+              : 'Audio kustom aktif';
+            el.adminAudioPreview.src = dataUrl;
+            el.adminAudioPreview.style.display = 'block';
+          } else {
+            el.adminAudioStatus.textContent = 'Menggunakan melodi bawaan lembut';
+            el.adminAudioPreview.removeAttribute('src');
+            el.adminAudioPreview.style.display = 'none';
+          }
+        }
+
+        function populateAdminFields(cfg) {
+          updateAdminBgPreview(cfg.bgImage);
+
+          el.previewPhotoWelcome.src = cfg.photos.welcome;
+          el.previewPhotoStory.src = cfg.photos.story;
+          el.previewPhotoChildhoodMe.src = cfg.photos.childhoodMe;
+          el.previewPhotoChildhoodPartner.src = cfg.photos.childhoodPartner;
+          el.editChildhoodMeLabel.value = cfg.childhoodMeLabel;
+          el.editChildhoodPartnerLabel.value = cfg.childhoodPartnerLabel;
+
+          // Gifts 0, 1, 2
+          cfg.gifts.forEach((g, idx) => {
+            const imgPrev = document.getElementById(`preview-gift-${idx}`);
+            const titleIn = document.getElementById(`edit-gift-${idx}-title`);
+            const msgIn = document.getElementById(`edit-gift-${idx}-msg`);
+            if (imgPrev) imgPrev.src = g.image;
+            if (titleIn) titleIn.value = g.title;
+            if (msgIn) msgIn.value = g.message;
+          });
+          document.getElementById('edit-gift-2-items').value = (cfg.gifts[2].items || []).join(', ');
+          document.getElementById('edit-gift-2-closing').value = cfg.gifts[2].closingNote || '';
+
+          el.editWelcomeKicker.value = cfg.welcomeKicker;
+          el.editWelcomeTitle.value = cfg.welcomeTitle;
+          el.editWelcomeCaption.value = cfg.welcomeCaption;
+          el.editStartBtnText.value = cfg.startBtnText;
+          el.editStoryTitle.value = cfg.storyTitle;
+          el.editNextBtnText.value = cfg.nextBtnText;
+          el.editStoryMessage.value = cfg.storyMessage;
+          el.editTypeSpeed.value = String(cfg.typeSpeedMs);
+          el.typeSpeedLabel.textContent = describeTypeSpeed(cfg.typeSpeedMs);
+          el.editAdminPin.value = cfg.pin;
+        }
+
+        async function openAdminModal() {
+          if (pulseTween) pulseTween.pause();
+          adminDraft = cloneConfig(appConfig);
+          el.adminStatusMsg.textContent = '';
+          el.adminStatusMsg.classList.remove('is-error');
+
+          populateAdminFields(adminDraft);
+
+          let existingAudio = adminDraft.audioDataUrl || '';
+          if (!existingAudio && adminDraft.audioInIdb) {
+            existingAudio = await loadAudioFromIdb();
+          }
+          updateAdminAudioPreview(existingAudio, adminDraft.audioName);
+
+          el.adminModal.classList.add('is-open');
+        }
+
+        function closeAdminModal() {
+          el.adminModal.classList.remove('is-open');
+          if (pulseTween && currentScreen === 'welcome') pulseTween.resume();
+          if (!el.adminAudioPreview.paused) {
+            el.adminAudioPreview.pause();
+          }
+        }
+
+        el.editTypeSpeed.addEventListener('input', () => {
+          el.typeSpeedLabel.textContent = describeTypeSpeed(Number(el.editTypeSpeed.value));
+        });
+
+        // Custom Background File Upload
+        el.inputBgImage.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Mengompresi gambar background...';
+            const compressed = await compressImageFile(file, 1440, 420000);
+            adminDraft.bgImage = compressed;
+            updateAdminBgPreview(compressed);
+            el.adminStatusMsg.textContent = 'Background siap disimpan.';
+          } catch {
+            el.adminStatusMsg.classList.add('is-error');
+            el.adminStatusMsg.textContent = 'Gagal memproses gambar background.';
+          } finally {
+            el.inputBgImage.value = '';
+          }
+        });
+
+        el.clearBgImage.addEventListener('click', () => {
+          adminDraft.bgImage = '';
+          updateAdminBgPreview('');
+          el.adminStatusMsg.classList.remove('is-error');
+          el.adminStatusMsg.textContent = 'Background dikembalikan ke gradasi bawaan.';
+        });
+
+        // Photo Upload Handlers (Welcome, Story, Childhood Me, Childhood Partner)
+        function bindImageUpload(inputEl, previewEl, clearBtn, slotKey) {
+          inputEl.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+              el.adminStatusMsg.classList.remove('is-error');
+              el.adminStatusMsg.textContent = 'Mengompresi foto...';
+              const compressed = await compressImageFile(file, 1000, 260000);
+              adminDraft.photos[slotKey] = compressed;
+              previewEl.src = compressed;
+              el.adminStatusMsg.textContent = 'Foto siap disimpan.';
+            } catch {
+              el.adminStatusMsg.classList.add('is-error');
+              el.adminStatusMsg.textContent = 'Gagal memproses foto.';
+            } finally {
+              inputEl.value = '';
+            }
+          });
+
+          clearBtn.addEventListener('click', () => {
+            adminDraft.photos[slotKey] = DEFAULT_IMAGES[slotKey];
+            previewEl.src = DEFAULT_IMAGES[slotKey];
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Foto dikembalikan ke default.';
+          });
+        }
+
+        bindImageUpload(el.inputPhotoWelcome, el.previewPhotoWelcome, el.clearPhotoWelcome, 'welcome');
+        bindImageUpload(el.inputPhotoStory, el.previewPhotoStory, el.clearPhotoStory, 'story');
+        bindImageUpload(el.inputPhotoChildhoodMe, el.previewPhotoChildhoodMe, el.clearPhotoChildhoodMe, 'childhoodMe');
+        bindImageUpload(
+          el.inputPhotoChildhoodPartner,
+          el.previewPhotoChildhoodPartner,
+          el.clearPhotoChildhoodPartner,
+          'childhoodPartner'
+        );
+
+        // Gift #1, #2, #3 Photo Upload Handlers
+        [0, 1, 2].forEach((idx) => {
+          const inputEl = document.getElementById(`input-gift-${idx}`);
+          const previewEl = document.getElementById(`preview-gift-${idx}`);
+          const clearBtn = document.getElementById(`clear-gift-${idx}`);
+          if (!inputEl || !previewEl || !clearBtn) return;
+
+          inputEl.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+              el.adminStatusMsg.classList.remove('is-error');
+              el.adminStatusMsg.textContent = `Mengompresi foto Gift #${idx + 1}...`;
+              const compressed = await compressImageFile(file, 1000, 260000);
+              adminDraft.gifts[idx].image = compressed;
+              previewEl.src = compressed;
+              el.adminStatusMsg.textContent = `Foto Gift #${idx + 1} siap disimpan.`;
+            } catch {
+              el.adminStatusMsg.classList.add('is-error');
+              el.adminStatusMsg.textContent = 'Gagal memproses foto hadiah.';
+            } finally {
+              inputEl.value = '';
+            }
+          });
+
+          clearBtn.addEventListener('click', () => {
+            adminDraft.gifts[idx].image = GIFTS_DATA[idx].image;
+            previewEl.src = GIFTS_DATA[idx].image;
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = `Foto Gift #${idx + 1} dikembalikan ke default.`;
+          });
+        });
+
+        // Audio Upload Handler
+        el.inputBgmAudio.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'Memuat file audio...';
+            const dataUrl = await readFileAsDataUrl(file);
+            adminDraft.audioDataUrl = dataUrl;
+            adminDraft.audioName = file.name;
+            adminDraft.audioInIdb = false;
+            updateAdminAudioPreview(dataUrl, file.name);
+            el.adminStatusMsg.textContent = 'Audio siap disimpan.';
+          } catch {
+            el.adminStatusMsg.classList.add('is-error');
+            el.adminStatusMsg.textContent = 'Gagal membaca file audio.';
+          } finally {
+            el.inputBgmAudio.value = '';
+          }
+        });
+
+        el.clearBgmAudio.addEventListener('click', () => {
+          adminDraft.audioDataUrl = '';
+          adminDraft.audioName = '';
+          adminDraft.audioInIdb = false;
+          updateAdminAudioPreview('', '');
+          el.adminStatusMsg.classList.remove('is-error');
+          el.adminStatusMsg.textContent = 'Audio dikembalikan ke melodi bawaan.';
+        });
+
+        // Save Changes
+        el.saveAdminBtn.addEventListener('click', async () => {
+          const newPin = (el.editAdminPin.value || '').trim();
+          if (newPin.length < 4) {
+            el.adminStatusMsg.classList.add('is-error');
+            el.adminStatusMsg.textContent = 'PIN minimal harus 4 karakter.';
+            return;
+          }
+
+          adminDraft.welcomeKicker = el.editWelcomeKicker.value.trim() || DEFAULT_CONFIG.welcomeKicker;
+          adminDraft.welcomeTitle = el.editWelcomeTitle.value.trim() || DEFAULT_CONFIG.welcomeTitle;
+          adminDraft.welcomeCaption = el.editWelcomeCaption.value.trim() || DEFAULT_CONFIG.welcomeCaption;
+          adminDraft.startBtnText = el.editStartBtnText.value.trim() || DEFAULT_CONFIG.startBtnText;
+          adminDraft.storyTitle = el.editStoryTitle.value.trim() || DEFAULT_CONFIG.storyTitle;
+          adminDraft.nextBtnText = el.editNextBtnText.value.trim() || DEFAULT_CONFIG.nextBtnText;
+          adminDraft.childhoodMeLabel = el.editChildhoodMeLabel.value.trim() || DEFAULT_CONFIG.childhoodMeLabel;
+          adminDraft.childhoodPartnerLabel =
+            el.editChildhoodPartnerLabel.value.trim() || DEFAULT_CONFIG.childhoodPartnerLabel;
+          adminDraft.storyMessage = el.editStoryMessage.value || DEFAULT_CONFIG.storyMessage;
+          adminDraft.typeSpeedMs = Number(el.editTypeSpeed.value) || 36;
+          adminDraft.pin = newPin;
+
+          // Save 3 Gifts fields
+          [0, 1, 2].forEach((idx) => {
+            const titleIn = document.getElementById(`edit-gift-${idx}-title`);
+            const msgIn = document.getElementById(`edit-gift-${idx}-msg`);
+            adminDraft.gifts[idx].title = (titleIn && titleIn.value.trim()) || GIFTS_DATA[idx].title;
+            adminDraft.gifts[idx].message = (msgIn && msgIn.value.trim()) || GIFTS_DATA[idx].message;
+          });
+          const itemsRaw = document.getElementById('edit-gift-2-items').value || '';
+          const parsedItems = itemsRaw
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          adminDraft.gifts[2].items = parsedItems.length > 0 ? parsedItems : GIFTS_DATA[2].items;
+          adminDraft.gifts[2].closingNote =
+            document.getElementById('edit-gift-2-closing').value.trim() || GIFTS_DATA[2].closingNote;
+
+          let configToSave = cloneConfig(adminDraft);
+          let saveRes = saveConfigToStorage(configToSave);
+
+          if (!saveRes.ok && configToSave.audioDataUrl) {
+            try {
+              await saveAudioToIdb(configToSave.audioDataUrl);
+              configToSave.audioInIdb = true;
+              configToSave.audioDataUrl = '';
+              saveRes = saveConfigToStorage(configToSave);
+            } catch {
+              // ignore
+            }
+          } else if (!configToSave.audioDataUrl && !configToSave.audioInIdb) {
+            await clearAudioFromIdb();
+          }
+
+          if (!saveRes.ok) {
+            el.adminStatusMsg.classList.add('is-error');
+            el.adminStatusMsg.textContent = 'Penyimpanan penuh. Kurangi ukuran foto atau ekspor JSON.';
+            return;
+          }
+
+          appConfig = mergeConfig(configToSave);
+          applyConfigToDom();
+          await bgmEngine.loadAudioSource();
+          if (bgmEngine.isStarted) {
+            bgmEngine.startWithFadeIn();
+          }
+
+          el.adminStatusMsg.classList.remove('is-error');
+          el.adminStatusMsg.textContent = 'Perubahan berhasil disimpan!';
+        });
+
+        // Reset to Default
+        el.resetDefaultBtn.addEventListener('click', async () => {
+          localStorage.removeItem(STORAGE_KEY);
+          await clearAudioFromIdb();
+          appConfig = cloneConfig(DEFAULT_CONFIG);
+          adminDraft = cloneConfig(DEFAULT_CONFIG);
+
+          applyConfigToDom();
+          populateAdminFields(adminDraft);
+          updateAdminAudioPreview('', '');
+
+          await bgmEngine.loadAudioSource();
+          if (bgmEngine.isStarted) {
+            bgmEngine.startWithFadeIn();
+          }
+
+          el.adminStatusMsg.classList.remove('is-error');
+          el.adminStatusMsg.textContent = 'Konten dikembalikan ke pengaturan awal.';
+        });
+
+        // Export JSON
+        el.exportJsonBtn.addEventListener('click', async () => {
+          const payload = cloneConfig(adminDraft || appConfig);
+          if (!payload.audioDataUrl && payload.audioInIdb) {
+            payload.audioDataUrl = await loadAudioFromIdb();
+            payload.audioInIdb = false;
+          }
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'konfigurasi-cerita-romantis.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          el.adminStatusMsg.classList.remove('is-error');
+          el.adminStatusMsg.textContent = 'File JSON konfigurasi berhasil diekspor.';
+        });
+
+        // Import JSON
+        el.importJsonInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            const merged = mergeConfig(parsed);
+            adminDraft = merged;
+
+            populateAdminFields(adminDraft);
+            updateAdminAudioPreview(adminDraft.audioDataUrl, adminDraft.audioName);
+
+            el.adminStatusMsg.classList.remove('is-error');
+            el.adminStatusMsg.textContent = 'JSON berhasil dimuat. Klik "Simpan Perubahan" untuk menerapkan.';
+          } catch {
+            el.adminStatusMsg.classList.add('is-error');
+            el.adminStatusMsg.textContent = 'File JSON tidak valid.';
+          } finally {
+            el.importJsonInput.value = '';
+          }
+        });
+
+        el.adminExitTopBtn.addEventListener('click', closeAdminModal);
+        el.adminExitBottomBtn.addEventListener('click', closeAdminModal);
+
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (el.pinModal.classList.contains('is-open')) closePinModal();
+            if (el.adminModal.classList.contains('is-open')) closeAdminModal();
+          }
+        });
+
+        // =========================================================================
+        // 13. INITIAL BOOT
+        // =========================================================================
+        applyConfigToDom();
+        bgmEngine.loadAudioSource();
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('autostart') === '1') {
+          el.screenWelcome.classList.remove('is-active');
+          el.screenStory.classList.add('is-active');
+          currentScreen = 'story';
+          el.body.setAttribute('data-screen', 'story');
+          initStoryLenis();
+          startTypewriter();
+          bgmEngine.showFloatingControl();
+        } else {
+          animateWelcomeEntrance();
+        }
+      })();
+    </script>
+  </body>
+</html>

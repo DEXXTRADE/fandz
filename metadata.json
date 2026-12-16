@@ -1,0 +1,6 @@
+{
+  "name": "Surat & Kejutan Romantis",
+  "description": "Pengalaman cerita interaktif romantis dengan musik latar, efek mesin tik, animasi kado 3D, dan panel admin tersembunyi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
